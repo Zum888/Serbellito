@@ -122,6 +122,7 @@ function Flow({ step }: { step: Exclude<Stage, 'gate' | 'account'> }) {
   return (
     <div className="sky">
       <aside className="sky-side">
+        <img className="sky-art" src="/onboarding-panel.jpg" alt="" />
         <p className="sky-brand">Serbell</p>
         <ol className="sky-steps" aria-label="Progreso">
           {FLOW_STEPS.map((item, index) => {
@@ -136,21 +137,6 @@ function Flow({ step }: { step: Exclude<Stage, 'gate' | 'account'> }) {
             )
           })}
         </ol>
-        <div className="sky-dawn" aria-hidden="true">
-          <svg className="topo" viewBox="0 0 420 760" preserveAspectRatio="xMidYMin slice">
-            <path d="M-10 90c70 18 90-28 160-16 74 12 86 40 150 28 58-10 90 8 130-6" />
-            <path d="M-20 150c80 22 110-36 190-18 70 16 96 34 160 16 40-10 70 6 110-8" />
-            <path d="M10 40c60 14 84-20 140-10 62 12 80 28 140 14" />
-            <path d="M40 220c66 16 92-24 150-8 58 16 90 20 140 4" />
-          </svg>
-          <span className="orb" />
-          <span className="ring" />
-          <span className="ring thin" />
-          <svg className="arcs" viewBox="0 0 420 320">
-            <path d="M-30 250C70 90 210 40 460 150" />
-            <path d="M-20 280C90 130 230 90 460 190" />
-          </svg>
-        </div>
         <ul className="sky-chips">
           <li>
             <svg viewBox="0 0 24 24" aria-hidden="true">
