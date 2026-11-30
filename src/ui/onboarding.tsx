@@ -51,6 +51,47 @@ function useTyper() {
   }
 }
 
+function useContinueOnEnter(action: () => void, enabled = true) {
+  const actionRef = useRef(action)
+  actionRef.current = action
+  useEffect(() => {
+    if (!enabled) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('textarea, button, a, select, input')) return
+      event.preventDefault()
+      actionRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enabled])
+}
+
+function cleanRfc(value: string) {
+  return value.toUpperCase().replace(/[^A-ZÑ&0-9]/g, '').slice(0, 13)
+}
+
+function personaFromRfc(rfc: string): '' | 'fisica' | 'moral' {
+  if (rfc.length === 12) return 'moral'
+  if (rfc.length === 13) return 'fisica'
+  return ''
+}
+
+function rfcValid(rfc: string) {
+  if (rfc.length === 12) return /^[A-ZÑ&]{3}\d{6}[A-Z0-9]{3}$/.test(rfc)
+  if (rfc.length === 13) return /^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/.test(rfc)
+  return false
+}
+
+function emailValid(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+}
+
+function phoneValid(value: string) {
+  return value.replace(/\D/g, '').length >= 10
+}
+
 function clearOnboardingQuery() {
   if (!onboardingQuery()) return
   const url = new URL(window.location.href)
@@ -64,32 +105,26 @@ export function Onboarding() {
   const stored = state.onboarding.step
   const step: Stage = onboardingQuery() || stored === 'done' ? 'gate' : stored
   if (step === 'gate' || step === 'account') return <Account />
+  return <Flow step={step} />
+}
+
+function Flow({ step }: { step: Exclude<Stage, 'gate' | 'account'> }) {
+  const n = step === 'company' ? 2 : step === 'sat' ? 3 : step === 'bank' ? 4 : 5
   return (
-    <div className="column">
-      <div className="column-sheet">
-        <p className="wordmark">Serbell</p>
-        <Stepper step={step} />
+    <div className="flow">
+      <div className="flow-card" key={step}>
+        <div className="flow-progress" aria-label={`Paso ${n} de 5`}>
+          <p>Paso {n} de 5</p>
+          <div className="flow-line" aria-hidden="true">
+            <i style={{ width: `${(n / 5) * 100}%` }} />
+          </div>
+        </div>
         {step === 'company' && <Company />}
         {step === 'sat' && <Sat />}
         {step === 'bank' && <Bank />}
         {step === 'summary' && <Summary />}
       </div>
     </div>
-  )
-}
-
-function Stepper({ step }: { step: Stage }) {
-  const current = step === 'gate' || step === 'account' ? 0 : step === 'company' ? 1 : step === 'sat' ? 2 : step === 'bank' ? 3 : 4
-  const labels = ['Cuenta', 'Tu empresa', 'SAT', 'Bancos', 'Listo']
-  return (
-    <ol className="stepper" aria-label="Progreso">
-      {labels.map((label, index) => (
-        <li key={label} className={index < current ? 'done' : index === current ? 'on' : ''}>
-          <i />
-          {label}
-        </li>
-      ))}
-    </ol>
   )
 }
 
@@ -255,25 +290,35 @@ function Account() {
 function Company() {
   const { state, patchOnboarding } = useStore()
   const saved = state.onboarding.profile
-  const [rfc, setRfc] = useState(saved.rfc)
+  const [rfc, setRfc] = useState(cleanRfc(saved.rfc))
   const [razon, setRazon] = useState(saved.razon)
   const [comercial, setComercial] = useState(saved.comercial)
-  const [tipo, setTipo] = useState(saved.tipo)
   const [web, setWeb] = useState(saved.web)
   const [email, setEmail] = useState(saved.companyEmail)
   const [phone, setPhone] = useState(saved.companyPhone)
+  const [manual, setManual] = useState<'' | 'fisica' | 'moral' | null>(null)
   const type = useTyper()
+  const detected = personaFromRfc(rfc)
+  const tipo = manual ?? detected
+  const rfcReady = rfcValid(rfc)
+  const identityDone = rfcReady && razon.trim().length > 0 && tipo !== ''
+  const knownDone = comercial.trim().length > 0
+  const contactDone = emailValid(email) && phoneValid(phone)
+  const previewName = razon.trim() || comercial.trim()
+
+  useEffect(() => {
+    setManual(null)
+  }, [detected])
 
   function fillCompany() {
     type([
-      { write: setRfc, value: DEMO_COMPANY.rfc },
+      { write: (value) => setRfc(cleanRfc(value)), value: DEMO_COMPANY.rfc },
       { write: setRazon, value: DEMO_COMPANY.razon },
       { write: setComercial, value: DEMO_COMPANY.comercial },
       { write: setWeb, value: DEMO_COMPANY.web },
       { write: setEmail, value: DEMO_COMPANY.companyEmail },
       { write: setPhone, value: DEMO_COMPANY.companyPhone },
     ])
-    window.setTimeout(() => setTipo(DEMO_COMPANY.tipo), 6400)
   }
 
   function continueCompany() {
@@ -291,6 +336,8 @@ function Company() {
     })
   }
 
+  useContinueOnEnter(continueCompany)
+
   return (
     <Panel
       title="Tu empresa"
@@ -303,47 +350,114 @@ function Company() {
     >
       <FillButton onClick={fillCompany} />
       <form
-        className="pill-form"
+        className="firm"
         onSubmit={(event) => {
           event.preventDefault()
           continueCompany()
         }}
       >
-        <label className="field">
-          RFC
-          <input value={rfc} onChange={(event) => setRfc(event.target.value)} />
-        </label>
-        <label className="field">
-          Razón social
-          <input value={razon} onChange={(event) => setRazon(event.target.value)} />
-        </label>
-        <label className="field">
-          Nombre comercial
-          <input value={comercial} onChange={(event) => setComercial(event.target.value)} />
-        </label>
-        <label className="field">
-          Tipo de persona
-          <select value={tipo} onChange={(event) => setTipo(event.target.value as '' | 'fisica' | 'moral')}>
-            <option value="">Elige</option>
-            <option value="fisica">Persona física</option>
-            <option value="moral">Persona moral</option>
-          </select>
-        </label>
-        <label className="field">
-          Página web (opcional)
-          <input value={web} onChange={(event) => setWeb(event.target.value)} />
-        </label>
-        <label className="field">
-          Correo
-          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-        </label>
-        <label className="field">
-          Teléfono
-          <input value={phone} onChange={(event) => setPhone(event.target.value)} />
-        </label>
-        <button type="submit" className="btn primary" data-testid="company-next">
-          Continuar
-        </button>
+        <div className="firm-main">
+          <section className="firm-block">
+            <header>
+              <h2>Identidad fiscal</h2>
+              {identityDone && <span className="block-ok">Listo</span>}
+            </header>
+            <div className="firm-grid">
+              <label className="field wide">
+                <span className="field-top">
+                  RFC
+                  {rfcReady && <em className="field-ok">Correcto</em>}
+                  {rfc.length > 0 && !rfcReady && (
+                    <em className="field-hint">
+                      {rfc.length < 12 ? `${rfc.length} de 12 o 13` : 'Revisa el formato'}
+                    </em>
+                  )}
+                </span>
+                <input
+                  value={rfc}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label="RFC"
+                  onChange={(event) => setRfc(cleanRfc(event.target.value))}
+                />
+              </label>
+              <label className="field">
+                <span className="field-top">
+                  Razón social
+                  {razon.trim().length > 0 && <em className="field-ok">Correcto</em>}
+                </span>
+                <input value={razon} aria-label="Razón social" onChange={(event) => setRazon(event.target.value)} />
+              </label>
+              <div className="field">
+                <span className="field-top">
+                  Persona
+                  {tipo !== '' && <em className="field-ok">Resuelto</em>}
+                </span>
+                {tipo ? (
+                  <button
+                    type="button"
+                    className="persona"
+                    onClick={() => setManual(tipo === 'moral' ? 'fisica' : 'moral')}
+                  >
+                    {tipo === 'moral' ? 'Persona moral' : 'Persona física'}
+                  </button>
+                ) : (
+                  <p className="persona wait">Se define con el RFC</p>
+                )}
+              </div>
+            </div>
+          </section>
+          <section className="firm-block">
+            <header>
+              <h2>Cómo te conocen</h2>
+              {knownDone && <span className="block-ok">Listo</span>}
+            </header>
+            <div className="firm-grid">
+              <label className="field">
+                <span className="field-top">
+                  Nombre comercial
+                  {knownDone && <em className="field-ok">Correcto</em>}
+                </span>
+                <input value={comercial} aria-label="Nombre comercial" onChange={(event) => setComercial(event.target.value)} />
+              </label>
+              <label className="field">
+                <span className="field-top">Página web (opcional)</span>
+                <input value={web} aria-label="Página web (opcional)" onChange={(event) => setWeb(event.target.value)} />
+              </label>
+            </div>
+          </section>
+          <section className="firm-block">
+            <header>
+              <h2>Contacto</h2>
+              {contactDone && <span className="block-ok">Listo</span>}
+            </header>
+            <div className="firm-grid">
+              <label className="field">
+                <span className="field-top">
+                  Correo
+                  {email.length > 0 && (emailValid(email) ? <em className="field-ok">Correcto</em> : <em className="field-hint">Revisa el correo</em>)}
+                </span>
+                <input type="email" value={email} aria-label="Correo" onChange={(event) => setEmail(event.target.value)} />
+              </label>
+              <label className="field">
+                <span className="field-top">
+                  Teléfono
+                  {phone.length > 0 && (phoneValid(phone) ? <em className="field-ok">Correcto</em> : <em className="field-hint">Faltan dígitos</em>)}
+                </span>
+                <input value={phone} aria-label="Teléfono" onChange={(event) => setPhone(event.target.value)} />
+              </label>
+            </div>
+          </section>
+          <button type="submit" className="btn primary" data-testid="company-next">
+            Continuar
+          </button>
+        </div>
+        <aside className="firm-preview" data-testid="firm-preview" aria-label="Vista previa de la empresa">
+          <p>Así se verá</p>
+          <strong className={previewName ? '' : 'slot'}>{previewName || 'Nombre de la empresa'}</strong>
+          <span className={rfc ? '' : 'slot'}>{rfc || 'RFC'}</span>
+          <span className={tipo ? '' : 'slot'}>{tipo === 'moral' ? 'Persona moral' : tipo === 'fisica' ? 'Persona física' : 'Tipo de persona'}</span>
+        </aside>
       </form>
     </Panel>
   )
@@ -393,6 +507,8 @@ function Sat() {
     setBeat(1)
     setRunning(true)
   }
+
+  useContinueOnEnter(start, !running)
 
   return (
     <Panel
@@ -537,6 +653,8 @@ function Bank() {
     setRunning(true)
   }
 
+  useContinueOnEnter(() => void useSample(), !running)
+
   async function useSample() {
     setError('')
     try {
@@ -614,6 +732,7 @@ function Summary() {
   const unbilled = paymentsWithoutInvoice(state.movements, state.applications)
   const unbilledTotal = unbilled.reduce((sum, movement) => sum + movement.cargo, 0)
   const company = state.onboarding.profile.razon || COMPANY.name
+  useContinueOnEnter(() => patchOnboarding({ step: 'done' }))
 
   return (
     <Panel title="Esto es lo que vi" lede={`${company}. Todo sigue en este navegador.`}>
