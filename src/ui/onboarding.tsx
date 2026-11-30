@@ -108,22 +108,83 @@ export function Onboarding() {
   return <Flow step={step} />
 }
 
+const FLOW_STEPS = [
+  { id: 'account', label: 'Cuenta' },
+  { id: 'company', label: 'Tu empresa' },
+  { id: 'sat', label: 'SAT' },
+  { id: 'bank', label: 'Bancos' },
+  { id: 'summary', label: 'Listo' },
+] as const
+
 function Flow({ step }: { step: Exclude<Stage, 'gate' | 'account'> }) {
   const n = step === 'company' ? 2 : step === 'sat' ? 3 : step === 'bank' ? 4 : 5
+  const current = FLOW_STEPS.findIndex((item) => item.id === step)
   return (
-    <div className="flow">
-      <div className="flow-card" key={step}>
-        <div className="flow-progress" aria-label={`Paso ${n} de 5`}>
-          <p>Paso {n} de 5</p>
-          <div className="flow-line" aria-hidden="true">
-            <i style={{ width: `${(n / 5) * 100}%` }} />
-          </div>
+    <div className="sky">
+      <aside className="sky-side">
+        <p className="sky-brand">Serbell</p>
+        <ol className="sky-steps" aria-label="Progreso">
+          {FLOW_STEPS.map((item, index) => {
+            const place = index < current ? 'done' : index === current ? 'on' : 'wait'
+            return (
+              <li key={item.id} className={place}>
+                <span className="mark" aria-hidden="true">
+                  {place === 'done' ? '✓' : ''}
+                </span>
+                {item.label}
+              </li>
+            )
+          })}
+        </ol>
+        <div className="sky-dawn" aria-hidden="true">
+          <svg className="topo" viewBox="0 0 420 760" preserveAspectRatio="xMidYMin slice">
+            <path d="M-10 90c70 18 90-28 160-16 74 12 86 40 150 28 58-10 90 8 130-6" />
+            <path d="M-20 150c80 22 110-36 190-18 70 16 96 34 160 16 40-10 70 6 110-8" />
+            <path d="M10 40c60 14 84-20 140-10 62 12 80 28 140 14" />
+            <path d="M40 220c66 16 92-24 150-8 58 16 90 20 140 4" />
+          </svg>
+          <span className="orb" />
+          <span className="ring" />
+          <span className="ring thin" />
+          <svg className="arcs" viewBox="0 0 420 320">
+            <path d="M-30 250C70 90 210 40 460 150" />
+            <path d="M-20 280C90 130 230 90 460 190" />
+          </svg>
         </div>
-        {step === 'company' && <Company />}
-        {step === 'sat' && <Sat />}
-        {step === 'bank' && <Bank />}
-        {step === 'summary' && <Summary />}
-      </div>
+        <ul className="sky-chips">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h7l4 4v14H7z" />
+              <path d="M14 3v4h4M9 12h6M9 16h6" />
+            </svg>
+            100 CFDIs
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 10 12 5l8 5" />
+              <path d="M6 10v7M10 10v7M14 10v7M18 10v7M4 17h16" />
+            </svg>
+            Bancos conectados
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M8.5 12.2 11 14.5 15.5 9.5" />
+            </svg>
+            Conciliado
+            <i className="live" />
+          </li>
+        </ul>
+      </aside>
+      <section className="sky-main">
+        <div className="sky-sheet" key={step}>
+          <p className="sky-kicker">Paso {n} de 5</p>
+          {step === 'company' && <Company />}
+          {step === 'sat' && <Sat />}
+          {step === 'bank' && <Bank />}
+          {step === 'summary' && <Summary />}
+        </div>
+      </section>
     </div>
   )
 }
@@ -301,10 +362,8 @@ function Company() {
   const detected = personaFromRfc(rfc)
   const tipo = manual ?? detected
   const rfcReady = rfcValid(rfc)
-  const identityDone = rfcReady && razon.trim().length > 0 && tipo !== ''
-  const knownDone = comercial.trim().length > 0
-  const contactDone = emailValid(email) && phoneValid(phone)
-  const previewName = razon.trim() || comercial.trim()
+  const [openKnown, setOpenKnown] = useState(false)
+  const [openContact, setOpenContact] = useState(false)
 
   useEffect(() => {
     setManual(null)
@@ -339,127 +398,102 @@ function Company() {
   useContinueOnEnter(continueCompany)
 
   return (
-    <Panel
-      title="Tu empresa"
-      lede="Puedes continuar con lo que esté lleno."
-      skip={
-        <button type="button" className="btn quiet" data-testid="skip-company" onClick={() => patchOnboarding({ step: 'sat' })}>
-          Lo agrego después
-        </button>
-      }
+    <form
+      className="sky-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        continueCompany()
+      }}
     >
-      <FillButton onClick={fillCompany} />
-      <form
-        className="firm"
-        onSubmit={(event) => {
-          event.preventDefault()
-          continueCompany()
-        }}
-      >
-        <div className="firm-main">
-          <section className="firm-block">
-            <header>
-              <h2>Identidad fiscal</h2>
-              {identityDone && <span className="block-ok">Listo</span>}
-            </header>
-            <div className="firm-grid">
-              <label className="field wide">
-                <span className="field-top">
-                  RFC
-                  {rfcReady && <em className="field-ok">Correcto</em>}
-                  {rfc.length > 0 && !rfcReady && (
-                    <em className="field-hint">
-                      {rfc.length < 12 ? `${rfc.length} de 12 o 13` : 'Revisa el formato'}
-                    </em>
-                  )}
-                </span>
-                <input
-                  value={rfc}
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label="RFC"
-                  onChange={(event) => setRfc(cleanRfc(event.target.value))}
-                />
-              </label>
-              <label className="field">
-                <span className="field-top">
-                  Razón social
-                  {razon.trim().length > 0 && <em className="field-ok">Correcto</em>}
-                </span>
-                <input value={razon} aria-label="Razón social" onChange={(event) => setRazon(event.target.value)} />
-              </label>
-              <div className="field">
-                <span className="field-top">
-                  Persona
-                  {tipo !== '' && <em className="field-ok">Resuelto</em>}
-                </span>
-                {tipo ? (
-                  <button
-                    type="button"
-                    className="persona"
-                    onClick={() => setManual(tipo === 'moral' ? 'fisica' : 'moral')}
-                  >
-                    {tipo === 'moral' ? 'Persona moral' : 'Persona física'}
-                  </button>
-                ) : (
-                  <p className="persona wait">Se define con el RFC</p>
-                )}
-              </div>
-            </div>
-          </section>
-          <section className="firm-block">
-            <header>
-              <h2>Cómo te conocen</h2>
-              {knownDone && <span className="block-ok">Listo</span>}
-            </header>
-            <div className="firm-grid">
-              <label className="field">
-                <span className="field-top">
-                  Nombre comercial
-                  {knownDone && <em className="field-ok">Correcto</em>}
-                </span>
-                <input value={comercial} aria-label="Nombre comercial" onChange={(event) => setComercial(event.target.value)} />
-              </label>
-              <label className="field">
-                <span className="field-top">Página web (opcional)</span>
-                <input value={web} aria-label="Página web (opcional)" onChange={(event) => setWeb(event.target.value)} />
-              </label>
-            </div>
-          </section>
-          <section className="firm-block">
-            <header>
-              <h2>Contacto</h2>
-              {contactDone && <span className="block-ok">Listo</span>}
-            </header>
-            <div className="firm-grid">
-              <label className="field">
-                <span className="field-top">
-                  Correo
-                  {email.length > 0 && (emailValid(email) ? <em className="field-ok">Correcto</em> : <em className="field-hint">Revisa el correo</em>)}
-                </span>
-                <input type="email" value={email} aria-label="Correo" onChange={(event) => setEmail(event.target.value)} />
-              </label>
-              <label className="field">
-                <span className="field-top">
-                  Teléfono
-                  {phone.length > 0 && (phoneValid(phone) ? <em className="field-ok">Correcto</em> : <em className="field-hint">Faltan dígitos</em>)}
-                </span>
-                <input value={phone} aria-label="Teléfono" onChange={(event) => setPhone(event.target.value)} />
-              </label>
-            </div>
-          </section>
-          <button type="submit" className="btn primary" data-testid="company-next">
-            Continuar
+      <h1>Cuéntanos de tu empresa</h1>
+      <p className="lede">Con tu RFC armamos lo demás.</p>
+      <section className="identity">
+        <h2>Identidad fiscal</h2>
+        <label className="cream-field">
+          <span>RFC</span>
+          <input
+            value={rfc}
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="RFC"
+            onChange={(event) => setRfc(cleanRfc(event.target.value))}
+          />
+          {rfcReady && (
+            <i className="tick" aria-label="RFC correcto">
+              ✓
+            </i>
+          )}
+        </label>
+        {rfc.length >= 12 && !rfcReady && <p className="field-hint">Revisa el formato del RFC.</p>}
+        <label className="cream-field">
+          <span>Razón social</span>
+          <input value={razon} aria-label="Razón social" onChange={(event) => setRazon(event.target.value)} />
+        </label>
+        <div className="segment" role="group" aria-label="Tipo de persona">
+          <button type="button" className={tipo === 'moral' ? 'on' : ''} onClick={() => setManual('moral')}>
+            Persona moral
+          </button>
+          <button type="button" className={tipo === 'fisica' ? 'on' : ''} onClick={() => setManual('fisica')}>
+            Persona física
           </button>
         </div>
-        <aside className="firm-preview" data-testid="firm-preview" aria-label="Vista previa de la empresa">
-          <p>Así se verá</p>
-          <strong className={previewName ? '' : 'slot'}>{previewName || 'Nombre de la empresa'}</strong>
-          <span className={rfc ? '' : 'slot'}>{rfc || 'RFC'}</span>
-          <span className={tipo ? '' : 'slot'}>{tipo === 'moral' ? 'Persona moral' : tipo === 'fisica' ? 'Persona física' : 'Tipo de persona'}</span>
-        </aside>
-      </form>
-    </Panel>
+      </section>
+      <section className={openKnown ? 'fold open' : 'fold'}>
+        <button type="button" className="fold-hit" aria-expanded={openKnown} onClick={() => setOpenKnown((value) => !value)}>
+          <span>
+            <strong>Cómo te conocen</strong>
+            <em>Nombre comercial y página web</em>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+        {openKnown && (
+          <div className="fold-body">
+            <label className="cream-field">
+              <span>Nombre comercial</span>
+              <input value={comercial} aria-label="Nombre comercial" onChange={(event) => setComercial(event.target.value)} />
+            </label>
+            <label className="cream-field">
+              <span>Página web (opcional)</span>
+              <input value={web} aria-label="Página web (opcional)" onChange={(event) => setWeb(event.target.value)} />
+            </label>
+          </div>
+        )}
+      </section>
+      <section className={openContact ? 'fold open' : 'fold'}>
+        <button type="button" className="fold-hit" aria-expanded={openContact} onClick={() => setOpenContact((value) => !value)}>
+          <span>
+            <strong>Contacto</strong>
+            <em>Correo y teléfono</em>
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+        {openContact && (
+          <div className="fold-body">
+            <label className="cream-field">
+              <span>Correo</span>
+              <input type="email" value={email} aria-label="Correo" onChange={(event) => setEmail(event.target.value)} />
+            </label>
+            {email.length > 0 && !emailValid(email) && <p className="field-hint">Revisa el correo.</p>}
+            <label className="cream-field">
+              <span>Teléfono</span>
+              <input value={phone} aria-label="Teléfono" onChange={(event) => setPhone(event.target.value)} />
+            </label>
+            {phone.length > 0 && !phoneValid(phone) && <p className="field-hint">Faltan dígitos.</p>}
+          </div>
+        )}
+      </section>
+      <button type="submit" className="btn primary" data-testid="company-next">
+        Continuar
+      </button>
+      <button type="button" className="btn quiet later" data-testid="skip-company" onClick={() => patchOnboarding({ step: 'sat' })}>
+        Lo agrego después
+      </button>
+      <FillButton onClick={fillCompany} />
+    </form>
   )
 }
 
