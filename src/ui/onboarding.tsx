@@ -106,9 +106,9 @@ export function Onboarding() {
   const stored = state.onboarding.step
   const forced = onboardingQuery()
   const step: Stage = forced || stored === 'done' ? 'gate' : stored
-  const [door, setDoor] = useState(false)
-  if (!forced && stored === 'gate' && !door) return <Landing onEnter={() => setDoor(true)} />
-  if (step === 'gate' || step === 'account') return <Account />
+  const [door, setDoor] = useState<'login' | 'signup' | null>(null)
+  if (!forced && stored === 'gate' && !door) return <Landing onEnter={setDoor} />
+  if (step === 'gate' || step === 'account') return <Account initial={door === 'login' ? 'login' : 'signup'} />
   return <Flow step={step} />
 }
 
@@ -249,65 +249,66 @@ function Panel({ title, lede, skip, children }: { title: string; lede?: string; 
   )
 }
 
-function Account() {
+function Account({ initial }: { initial: 'login' | 'signup' }) {
   const { state, patchOnboarding } = useStore()
   const [email, setEmail] = useState(state.onboarding.profile.email)
+  const [mode, setMode] = useState(initial)
   const type = useTyper()
+  const login = mode === 'login'
 
   function continueAccount() {
     clearOnboardingQuery()
+    if (login) {
+      patchOnboarding({ step: 'done', profile: { email: email.trim() } })
+      return
+    }
     patchOnboarding({ step: 'company', profile: { email: email.trim() } })
   }
 
   return (
-    <div className="split">
-      <aside className="split-side">
-        <div className="split-copy">
-          <h2>
-            Conciliación de
-            <br />
-            facturas y bancos,
-            <br />
-            <span>en automático.</span>
-          </h2>
-          <p>Conecta tus facturas del SAT y tus estados de cuenta para mantener tus finanzas al día.</p>
-        </div>
-        <div className="glass-scene">
-          <article className="glass invoice" aria-hidden="true">
-            <svg viewBox="0 0 48 48">
-              <path d="M15 10h12l8 8v20a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2z" />
-              <path d="M27 10v8h8" />
-              <path d="M18 25h12M18 30h12M18 35h8" />
-            </svg>
-          </article>
-          <article className="glass bank" aria-hidden="true">
-            <svg viewBox="0 0 48 48">
-              <path d="M9 20 24 11l15 9" />
-              <path d="M13 20v11M20 20v11M28 20v11M35 20v11" />
-              <path d="M8 31h32M7 36h34" />
-            </svg>
-          </article>
-        </div>
-      </aside>
-      <section className="split-form">
-        <div className="door-card">
-          <svg className="infinity" viewBox="0 0 120 48" aria-hidden="true">
-            <path d="M60 24c0-9-8-16-18-16S22 15 22 24s8 16 20 16 18-7 18-16zm0 0c0 9 8 16 18 16s20-7 20-16-8-16-20-16-18 7-18 16z" />
+    <div className="entry">
+      <div className="entry-bg" aria-hidden="true">
+        <svg className="entry-scene" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="entryGlass" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+              <stop offset="42%" stopColor="#c5dff6" stopOpacity="0.62" />
+              <stop offset="100%" stopColor="#c5dff6" stopOpacity="0.05" />
+            </radialGradient>
+            <linearGradient id="entryCurve" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#e7f3fc" />
+              <stop offset="100%" stopColor="#d4e7f6" />
+            </linearGradient>
+          </defs>
+          <path className="curve" d="M-60 790C220 680 420 860 720 750s340-80 500 10 240 30 340 10v180H-60Z" fill="url(#entryCurve)" />
+          <path className="ring" d="M-60 770C240 660 460 840 760 730s360-70 520 20 200 40 280 16" />
+          <circle className="glass" cx="1080" cy="420" r="210" fill="url(#entryGlass)" />
+          <circle className="ring" cx="1080" cy="420" r="248" />
+          <circle className="ring far" cx="1080" cy="420" r="286" />
+          <path className="shine" d="M910 330a210 210 0 0 1 240-16" />
+        </svg>
+      </div>
+      <div className="entry-layout">
+        <h2>
+          Conciliación de
+          <br />
+          facturas y pagos,
+          <br />
+          sin esfuerzo.
+        </h2>
+        <div className="entry-card">
+          <svg className="entry-mark" viewBox="0 0 64 28" aria-hidden="true">
+            <path d="M32 14c0-6-5.2-10-11.5-10S8 8 8 14s5.2 10 12.5 10S32 20 32 14zm0 0c0 6 5.2 10 11.5 10S56 20 56 14 50.8 4 43.5 4 32 8 32 14z" />
           </svg>
-          <h1>Crea tu cuenta en Serbell</h1>
-          <p className="lede">
-            Empieza a conciliar tus facturas y bancos
-            <br />
-            en minutos.
-          </p>
+          <h1>{login ? 'Bienvenido de nuevo' : 'Crea tu cuenta en Serbell'}</h1>
+          <p>{login ? 'Entra con el correo de tu cuenta.' : 'Empieza a conciliar en minutos.'}</p>
           <form
-            className="door-form"
             onSubmit={(event) => {
               event.preventDefault()
               continueAccount()
             }}
           >
-            <label className="mail-pill">
+            <label className="entry-mail">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
                 <path d="M3 7l9 7 9-7" />
@@ -317,27 +318,18 @@ function Account() {
                 value={email}
                 autoComplete="email"
                 placeholder="Correo electrónico"
+                aria-label="Correo electrónico"
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
-            <button type="submit" className="go" data-testid="account-next">
+            <button type="submit" className="entry-go" data-testid="account-next">
               Continuar
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 12h15M13 6l6 6-6 6" />
-              </svg>
             </button>
           </form>
-          <p className="have-account">
-            ¿Ya tienes una cuenta?{' '}
-            <button
-              type="button"
-              data-testid="gate-login"
-              onClick={() => {
-                clearOnboardingQuery()
-                patchOnboarding({ step: 'done' })
-              }}
-            >
-              Iniciar sesión
+          <p className="entry-switch">
+            {login ? '¿No tienes cuenta? ' : '¿Ya tienes cuenta? '}
+            <button type="button" data-testid="gate-login" onClick={() => setMode(login ? 'signup' : 'login')}>
+              {login ? 'Crea una' : 'Inicia sesión'}
             </button>
           </p>
           <button
@@ -349,11 +341,7 @@ function Account() {
             Rellenar como el usuario
           </button>
         </div>
-      </section>
-      <svg className="wave" viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">
-        <path className="wave-back" d="M0 180c180-90 360 20 620-30 260-50 480 40 820-20v290H0z" />
-        <path className="wave-front" d="M0 270c200-60 420 30 700-20 240-42 420 24 740-16v186H0z" />
-      </svg>
+      </div>
     </div>
   )
 }

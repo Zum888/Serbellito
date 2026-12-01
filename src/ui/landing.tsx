@@ -1,4 +1,4 @@
-export function Landing({ onEnter }: { onEnter: () => void }) {
+export function Landing({ onEnter }: { onEnter: (mode: 'login' | 'signup') => void }) {
   return (
     <div className="land">
       <div className="land-bg" aria-hidden="true">
@@ -34,10 +34,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           <a href="#recursos">Recursos</a>
         </nav>
         <div className="land-bar-actions">
-          <button type="button" className="land-login" data-testid="land-login" onClick={onEnter}>
+          <button type="button" className="land-login" data-testid="land-login" onClick={() => onEnter('login')}>
             Iniciar sesión
           </button>
-          <button type="button" className="land-signup" data-testid="land-signup" onClick={onEnter}>
+          <button type="button" className="land-signup" data-testid="land-signup" onClick={() => onEnter('signup')}>
             Crear cuenta
           </button>
         </div>
@@ -84,7 +84,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
             </li>
           </ul>
           <div className="land-actions">
-            <button type="button" className="land-free" data-testid="land-free" onClick={onEnter}>
+            <button type="button" className="land-free" data-testid="land-free" onClick={() => onEnter('signup')}>
               Crear cuenta gratis
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6" />
