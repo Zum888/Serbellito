@@ -2,10 +2,24 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
   return (
     <div className="land">
       <div className="land-bg" aria-hidden="true">
-        <span className="land-orb" />
-        <svg className="land-waves" viewBox="0 0 1440 900" preserveAspectRatio="none">
-          <path d="M-40 690c180-90 340 40 560-20 200-54 360 30 560 8 140-16 250 20 400-10v250H-40Z" />
-          <path d="M-40 790c220-70 420 50 680-10 220-50 380 24 560-8 120-22 220 16 320-6v180H-40Z" />
+        <svg className="land-scene" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="landGlass" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+              <stop offset="42%" stopColor="#c5dff6" stopOpacity="0.62" />
+              <stop offset="100%" stopColor="#c5dff6" stopOpacity="0.05" />
+            </radialGradient>
+            <linearGradient id="landCurve" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#e7f3fc" />
+              <stop offset="100%" stopColor="#d4e7f6" />
+            </linearGradient>
+          </defs>
+          <path className="curve" d="M-60 790C220 680 420 860 720 750s340-80 500 10 240 30 340 10v180H-60Z" fill="url(#landCurve)" />
+          <path className="ring" d="M-60 770C240 660 460 840 760 730s360-70 520 20 200 40 280 16" />
+          <circle className="glass" cx="1080" cy="250" r="230" fill="url(#landGlass)" />
+          <circle className="ring" cx="1080" cy="250" r="268" />
+          <circle className="ring far" cx="1080" cy="250" r="308" />
+          <path className="shine" d="M900 170a230 230 0 0 1 250-20" />
         </svg>
       </div>
       <header className="land-bar">
@@ -36,7 +50,13 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
             </svg>
             Para empresas en México
           </p>
-          <h1>Conciliación de facturas y pagos, sin esfuerzo.</h1>
+          <h1>
+            Conciliación de
+            <br />
+            facturas y pagos,
+            <br />
+            sin esfuerzo.
+          </h1>
           <p className="land-lede">
             Conecta tus facturas del SAT con tus cuentas bancarias, concilia automáticamente y mantén tus finanzas al día.
           </p>
@@ -176,7 +196,14 @@ function Mockup() {
           </article>
         </div>
         <svg className="land-chart" viewBox="0 0 420 120" aria-hidden="true">
-          <path d="M8 78c28-8 42-36 70-34s40 40 72 28 36-48 70-40 40 46 78 22 40-52 70-44 28 30 44 22" />
+          <defs>
+            <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#7eb6f5" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#7eb6f5" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path className="area" d="M8 78c28-8 42-36 70-34s40 40 72 28 36-48 70-40 40 46 78 22 40-52 70-44 28 30 44 22V120H8Z" />
+          <path className="line" d="M8 78c28-8 42-36 70-34s40 40 72 28 36-48 70-40 40 46 78 22 40-52 70-44 28 30 44 22" />
         </svg>
       </div>
     </aside>

@@ -127,11 +127,24 @@ function Flow({ step }: { step: Exclude<Stage, 'gate' | 'account'> }) {
     <div className="sky">
       <aside className="sky-side">
         <div className="sky-art" aria-hidden="true">
-          <span className="sky-glow" />
-          <span className="sky-glass" />
-          <svg className="sky-waves" viewBox="0 0 600 900" preserveAspectRatio="none">
-            <path d="M-40 640c120-80 220 50 360-10 90-38 180 24 280 4v280H-40Z" />
-            <path d="M-40 760c140-60 250 40 400-8 90-28 160 16 260-4v180H-40Z" />
+          <svg className="sky-scene" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="panelGlass" cx="38%" cy="32%" r="68%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+                <stop offset="42%" stopColor="#c5dff6" stopOpacity="0.62" />
+                <stop offset="100%" stopColor="#c5dff6" stopOpacity="0.05" />
+              </radialGradient>
+              <linearGradient id="panelCurve" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#e7f3fc" />
+                <stop offset="100%" stopColor="#d4e7f6" />
+              </linearGradient>
+            </defs>
+            <path className="curve" d="M-40 760C80 680 180 820 340 750s200-40 280 16v180H-40Z" fill="url(#panelCurve)" />
+            <path className="ring" d="M-40 742C90 660 190 800 350 730s190-30 270 20" />
+            <circle className="glass" cx="400" cy="460" r="132" fill="url(#panelGlass)" />
+            <circle className="ring" cx="400" cy="460" r="158" />
+            <circle className="ring far" cx="400" cy="460" r="184" />
+            <path className="shine" d="M300 410a132 132 0 0 1 150-18" />
           </svg>
         </div>
         <p className="sky-brand">Serbell</p>
