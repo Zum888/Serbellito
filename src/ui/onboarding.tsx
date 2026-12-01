@@ -5,6 +5,7 @@ import { draftsToMovements, parseCsv, toPreviewRows } from '../csv'
 import { fingerprint, paymentsWithoutInvoice } from '../domain'
 import { money } from '../format'
 import { EMPTY_PROFILE, useStore } from '../store'
+import { Landing } from './landing'
 
 const DEMO_COMPANY = {
   rfc: COMPANY.rfc,
@@ -103,7 +104,10 @@ function clearOnboardingQuery() {
 export function Onboarding() {
   const { state } = useStore()
   const stored = state.onboarding.step
-  const step: Stage = onboardingQuery() || stored === 'done' ? 'gate' : stored
+  const forced = onboardingQuery()
+  const step: Stage = forced || stored === 'done' ? 'gate' : stored
+  const [door, setDoor] = useState(false)
+  if (!forced && stored === 'gate' && !door) return <Landing onEnter={() => setDoor(true)} />
   if (step === 'gate' || step === 'account') return <Account />
   return <Flow step={step} />
 }
@@ -122,7 +126,14 @@ function Flow({ step }: { step: Exclude<Stage, 'gate' | 'account'> }) {
   return (
     <div className="sky">
       <aside className="sky-side">
-        <img className="sky-art" src="/onboarding-panel.jpg" alt="" />
+        <div className="sky-art" aria-hidden="true">
+          <span className="sky-glow" />
+          <span className="sky-glass" />
+          <svg className="sky-waves" viewBox="0 0 600 900" preserveAspectRatio="none">
+            <path d="M-40 640c120-80 220 50 360-10 90-38 180 24 280 4v280H-40Z" />
+            <path d="M-40 760c140-60 250 40 400-8 90-28 160 16 260-4v180H-40Z" />
+          </svg>
+        </div>
         <p className="sky-brand">Serbell</p>
         <ol className="sky-steps" aria-label="Progreso">
           {FLOW_STEPS.map((item, index) => {
