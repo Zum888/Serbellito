@@ -357,41 +357,36 @@ button:disabled { opacity: 0.45; cursor: default; }
 .dock .flow-launch { margin: 0 auto 8px; width: min(720px, 100%); }
 .chat-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .invoice-table {
-  width: max-content;
-  max-width: 100%;
-  min-width: 0;
-  table-layout: auto;
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(9, max-content);
+  justify-content: space-between;
   font-size: 13.5px;
+}
+.invoice-table colgroup { display: none; }
+.invoice-table thead,
+.invoice-table tbody { display: contents; }
+.invoice-table tr {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
 }
 .invoice-table th,
 .invoice-table td {
+  width: auto;
+  max-width: none;
+  min-width: max-content;
   vertical-align: middle;
   white-space: nowrap;
-  padding: 9px 8px;
+  padding: 10px 0;
+  border-bottom: 0;
 }
-.invoice-table col.col-folio { width: 72px; }
-.invoice-table col.col-rfc { width: 108px; }
-.invoice-table col.col-uso { width: 48px; }
-.invoice-table col.col-date { width: 92px; }
-.invoice-table col.col-forma { width: 88px; }
-.invoice-table col.col-metodo { width: 64px; }
-.invoice-table col.col-money { width: 80px; }
-.invoice-table col.col-menu { width: 108px; }
 .invoice-table .col-rfc {
   color: var(--muted);
   font-size: 12.5px;
   letter-spacing: 0.01em;
-}
-.invoice-table td.col-name,
-.invoice-table th:nth-child(2) {
-  width: 1%;
-  max-width: 300px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.invoice-table td.col-rfc,
-.invoice-table th:nth-child(3) {
-  min-width: 108px;
 }
 .invoice-table .cell-clip {
   display: block;
