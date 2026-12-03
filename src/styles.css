@@ -218,6 +218,135 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .page-head { justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
 .page h1 { font-size: 28px; letter-spacing: -0.03em; }
 .detail h1 { margin: 12px 0 6px; }
+.sat-detail { max-width: 1080px; }
+.sat-back {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 0;
+  margin-bottom: 18px;
+}
+.sat-back:hover { color: var(--text); }
+.sat-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.sat-title { display: flex; align-items: center; gap: 12px; }
+.sat-detail h1 { margin: 0; font-size: 40px; font-weight: 650; letter-spacing: -0.04em; }
+.sat-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #e7f6ee;
+  color: #1f7a45;
+  font-size: 13px;
+  font-weight: 650;
+}
+.sat-pill.on { background: #e7f0fb; color: #1d5fae; }
+.sat-pill.off { background: #f6ecea; color: var(--danger); }
+.sat-tools { display: flex; align-items: center; gap: 8px; }
+.sat-tool {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #e4dfd8;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+}
+.sat-tool:hover { background: #faf9f7; }
+.sat-dots { width: 38px; padding: 0; font-size: 18px; line-height: 1; }
+.sat-more { position: relative; }
+.sat-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  z-index: 5;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(44, 42, 39, 0.08);
+}
+.sat-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.sat-menu button:hover { background: #f6f5f3; }
+.sat-grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.7fr 1fr 0.9fr;
+  gap: 22px 28px;
+  margin: 28px 0 8px;
+}
+.sat-grid dt { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.sat-grid dd { margin: 0; font-size: 16px; font-weight: 650; }
+.sat-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.35em; }
+.sat-apodo { font-weight: 650; }
+.sat-razon { text-transform: uppercase; white-space: nowrap; }
+.sat-metodo {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f3f1ee;
+  font-size: 13px;
+}
+.sat-rule { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+.sat-bank h2 { font-size: 18px; margin: 0 0 4px; }
+.sat-sub { color: var(--muted); margin: 0 0 14px; }
+.sat-moves { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid #f0eeeb; border-radius: 12px; overflow: hidden; background: #faf9f8; }
+.sat-move { padding: 12px 14px; }
+.sat-move + .sat-move { border-top: 1px solid #eeeae6; background: #fff; }
+.sat-move-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center; }
+.sat-move.fixed .sat-move-main { grid-template-columns: minmax(0, 1fr) auto auto; }
+.sat-concept {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  padding: 0;
+}
+.sat-concept.open { white-space: normal; }
+.sat-amt { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+.sat-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 0 28px; }
+.sat-move.fixed .sat-tags { margin-left: 0; }
+.sat-tags span, .sat-undo {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.sat-tags .why { color: #1d5fae; background: #eef4fb; border-color: transparent; }
+.sat-tags .used { color: var(--amber); background: #f8f3ea; border-color: transparent; }
+.sat-undo { cursor: pointer; }
+.sat-go {
+  margin-top: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #3b8be6;
+  border-color: #3b8be6;
+  color: #fff;
+  font-weight: 650;
+}
+.sat-go:hover { background: #2f78cc; border-color: #2f78cc; }
+@media (max-width: 900px) {
+  .sat-head, .sat-grid { display: block; }
+  .sat-grid > div { margin-bottom: 14px; }
+  .sat-tools { margin-top: 12px; flex-wrap: wrap; }
+  .sat-move-main, .sat-move.fixed .sat-move-main { grid-template-columns: 1fr; }
+}
 .detail h2 { font-size: 15px; margin-top: 8px; }
 .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .tabs button { padding: 8px 0; color: var(--muted); border-bottom: 2px solid transparent; }

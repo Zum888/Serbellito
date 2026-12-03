@@ -1,4 +1,4 @@
-import { ACCOUNTS, CUSTOMERS, SUPPLIERS, accountLabel, partyAliases, partySearchText, type Party } from './catalog'
+import { ACCOUNTS, CUSTOMERS, SUPPLIERS, accountLabel, partyAliases, partyByRfc, partySearchText, type Party } from './catalog'
 import { daysBetween, formatDate, formatDateLong, money, norm } from './format'
 import type {
   Application,
@@ -614,6 +614,76 @@ export function movementAmount(movement: Pick<Movement, 'cargo' | 'abono'>): num
 export function movementRemaining(movement: Movement, applications: Application[]): number {
   const used = applications.filter((item) => item.movementId === movement.id).reduce((sum, item) => sum + item.amount, 0)
   return Math.max(0, movementAmount(movement) - used)
+}
+
+export type InvoiceCandidate = {
+  movement: Movement
+  reasons: string[]
+  usedFolios: string[]
+  selectable: boolean
+}
+
+function conceptNames(invoice: Invoice): string[] {
+  const party = partyByRfc(invoice.rfc)
+  return [invoice.name, invoice.rfc, party?.razonSocial, party?.nombreComercial, party?.subnombre, party?.name].filter(
+    (item): item is string => Boolean(item),
+  )
+}
+
+export function invoiceCandidates(
+  invoice: Invoice,
+  movements: Movement[],
+  invoices: Invoice[],
+  applications: Application[],
+): InvoiceCandidate[] {
+  if (invoice.vigencia !== 'vigente' || pendingBalance(invoice, applications) <= 0) return []
+  const pending = pendingBalance(invoice, applications)
+  const wantCargo = invoice.direction === 'recibida'
+  const names = conceptNames(invoice)
+  const rows: InvoiceCandidate[] = []
+  for (const movement of movements) {
+    if (movement.reconciliation === 'no_requiere') continue
+    if (wantCargo ? movement.cargo <= 0 : movement.abono <= 0) continue
+    const usedHere = applications.some((item) => item.movementId === movement.id && item.invoiceId === invoice.id)
+    if (usedHere) continue
+    const remaining = movementRemaining(movement, applications)
+    const payment = remaining > 0 ? remaining : paymentOf(movement)
+    const text = norm(`${movement.concept} ${movement.reference ?? ''}`)
+    const suggested = movement.suggestionIds.includes(invoice.id)
+    const rfcHit = text.includes(norm(invoice.rfc))
+    const named = rfcHit || names.some((name) => nameInConcept(`${movement.concept} ${movement.reference ?? ''}`, name))
+    const sameAmount = payment === pending || payment === invoice.total
+    const centsOff = pending > 0 && Math.abs(payment - pending) > 0 && Math.abs(payment - pending) <= 2000
+    const days = Math.abs(daysBetween(movement.date, invoice.issueDate))
+    const openAndNamed = named && remaining > 0 && days <= 90
+    const usedButSame = remaining <= 0 && (sameAmount || rfcHit || suggested)
+    const strong = suggested || rfcHit || openAndNamed || usedButSame || (sameAmount && days <= 45) || (centsOff && (named || days <= 3))
+    if (!strong) continue
+    const reasons: string[] = []
+    if (rfcHit) reasons.push('RFC en el concepto')
+    else if (named) reasons.push('Nombre en el concepto')
+    if (sameAmount) reasons.push('Mismo monto')
+    else if (centsOff) reasons.push('Diferencia de centavos')
+    if (days === 0) reasons.push('Mismo día')
+    else if (days <= 7 && (named || sameAmount || suggested)) reasons.push('Fecha cercana')
+    if (suggested && reasons.length === 0) reasons.push('Sugerido')
+    const usedFolios = applications
+      .filter((item) => item.movementId === movement.id)
+      .map((item) => invoices.find((entry) => entry.id === item.invoiceId)?.folio)
+      .filter((folio): folio is string => Boolean(folio))
+    if (remaining <= 0 && usedFolios.length === 0) continue
+    rows.push({ movement, reasons, usedFolios, selectable: remaining > 0 })
+  }
+  const score = (row: InvoiceCandidate) =>
+    (row.movement.suggestionIds.includes(invoice.id) ? 8 : 0) +
+    (row.reasons.includes('RFC en el concepto') ? 6 : 0) +
+    (row.reasons.includes('Nombre en el concepto') ? 5 : 0) +
+    (row.reasons.includes('Mismo monto') ? 4 : 0) +
+    (row.reasons.includes('Mismo día') ? 3 : 0) +
+    (row.reasons.includes('Fecha cercana') ? 2 : 0) +
+    (row.selectable ? 1 : 0)
+  rows.sort((a, b) => score(b) - score(a) || a.movement.date.localeCompare(b.movement.date) || a.movement.id.localeCompare(b.movement.id))
+  return rows.slice(0, 6)
 }
 
 export function openMovementsForInvoice(invoice: Invoice, movements: Movement[], applications: Application[]): Movement[] {

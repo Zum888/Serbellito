@@ -19,8 +19,7 @@ export function App() {
   const [sheet, setSheet] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const items = attentionItems(state)
-  const matching =
-    (state.route === 'facturas' && state.detail?.type === 'invoice') || (state.route === 'bancos' && state.detail?.type === 'movement')
+  const matching = state.route === 'bancos' && state.detail?.type === 'movement'
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

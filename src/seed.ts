@@ -474,6 +474,32 @@ function build(): SeedData {
       reference: 'REF-VAR-2340',
       origin: 'seed',
     },
+    {
+      id: 'mov-harinera',
+      date: '2026-11-08',
+      concept: 'SPEI HARINERA DE ATEMAJAC REF 88421',
+      accountId: 'acc-banorte',
+      cargo: cents(15430),
+      abono: 0,
+      category: 'mercancía',
+      reconciliation: 'sin_coincidencia',
+      suggestionIds: [],
+      reference: 'REF-H118',
+      origin: 'seed',
+    },
+    {
+      id: 'mov-papelera-2',
+      date: '2026-11-18',
+      concept: 'SPEI PAPELERA DEL BAJIO PAGO PARCIAL',
+      accountId: 'acc-bbva',
+      cargo: cents(5000),
+      abono: 0,
+      category: 'mercancía',
+      reconciliation: 'sin_coincidencia',
+      suggestionIds: [],
+      reference: 'REF-P220B',
+      origin: 'seed',
+    },
   )
 
   return { invoices, movements, applications, complementos }
@@ -522,7 +548,7 @@ function assertSeed(data: SeedData) {
   if (items[2]?.title !== 'Falta el complemento de R-055') throw new Error(items[2]?.title ?? 'missing')
   const unbilled = paymentsWithoutInvoice(data.movements, data.applications)
   const unbilledTotal = unbilled.reduce((sum, movement) => sum + movement.cargo, 0)
-  if (unbilled.length !== 3 || unbilledTotal !== cents(28150)) throw new Error(`Unbilled ${unbilled.length} ${unbilledTotal}`)
+  if (unbilled.length !== 5 || unbilledTotal !== cents(48580)) throw new Error(`Unbilled ${unbilled.length} ${unbilledTotal}`)
   const empaques = data.movements.find((item) => item.id === 'mov-empaques')!
   const sierra = data.movements.find((item) => item.id === 'mov-sierra')!
   if (isChoiceCase(empaques, data.invoices, data.applications) || !isChoiceCase(sierra, data.invoices, data.applications)) {

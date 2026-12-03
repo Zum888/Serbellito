@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react'
-import { accountLabel, formaCorta, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
+import { ACCOUNTS, accountLabel, formaCorta, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
   attentionItems,
   filterInvoices,
-  invoiceFlow,
-  invoiceSentences,
+  invoiceCandidates,
   invoicesWithoutRelation,
+  movementRemaining,
   movementsWithoutRelation,
   partiesFor,
+  paymentOf,
+  paymentStatus,
+  pendingBalance,
   visibleFlow,
 } from '../domain'
 import { formatDate, money } from '../format'
-import { EMPTY_INVOICE_FILTERS, useStore } from '../store'
-import { complementoPdf, invoicePdf } from '../pdf'
+import { EMPTY_BANK_FILTERS, EMPTY_INVOICE_FILTERS, useStore } from '../store'
+import { invoicePdf, invoiceXml } from '../pdf'
 import type { FlowStep } from '../domain'
 import type { Invoice, Movement, PartyNickname, PartyProfile } from '../types'
 import { MxDate } from './fields'
-import { PartyLines } from './party'
 
 const STEP_LABEL: Record<FlowStep['key'], string> = {
   factura: 'Factura',
@@ -326,8 +328,29 @@ function Unmatched({
   )
 }
 
+function movementKind(concept: string): string {
+  const text = concept.toLowerCase()
+  if (text.includes('spei')) return 'SPEI'
+  if (text.includes('tarjeta')) return 'Tarjeta'
+  if (text.includes('depósito') || text.includes('deposito')) return 'Depósito'
+  if (text.includes('cheque')) return 'Cheque'
+  return 'Transferencia'
+}
+
+function accountLine(accountId: string, concept: string): string {
+  const account = ACCOUNTS.find((item) => item.id === accountId)
+  const last4 = (account?.mask ?? '').replace(/\D/g, '').slice(-4)
+  const tail = last4 ? `···· ${last4}` : ''
+  if (movementKind(concept) === 'Tarjeta') return `Tarjeta de crédito ${tail}`.trim()
+  return `${account?.bank ?? 'Cuenta'} ${tail}`.trim()
+}
+
 function InvoiceDetail({ id }: { id: string }) {
-  const { state, closeDetail, openDetail, openReconcile, simulateComplemento, openPdf, downloadFile } = useStore()
+  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, setBankFilters } = useStore()
+  const [menu, setMenu] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [openConcept, setOpenConcept] = useState<string | null>(null)
   const invoice = state.invoices.find((item) => item.id === id)
   if (!invoice) {
     return (
@@ -339,105 +362,252 @@ function InvoiceDetail({ id }: { id: string }) {
       </div>
     )
   }
-  const docs = state.complementos.filter((item) => item.invoiceId === invoice.id)
+  const party = partyByRfc(invoice.rfc)
+  const profile = state.partyProfiles.find((item) => item.rfc === invoice.rfc)
+  const razon = profile?.razonSocial?.trim() || party?.razonSocial || invoice.name
+  const savedApodo = state.nicknames.find((item) => item.rfc === invoice.rfc)?.apodo.trim() ?? ''
+  const apodo = savedApodo || party?.subnombre || ''
+  const showApodo = Boolean(apodo) && apodo.toLocaleLowerCase('es-MX') !== razon.toLocaleLowerCase('es-MX')
+  const pending = pendingBalance(invoice, state.applications)
+  const status = paymentStatus(invoice, state.applications)
+  const candidates = invoiceCandidates(invoice, state.movements, state.invoices, state.applications)
+  const selected = candidates.find((item) => item.selectable && item.movement.id === picked) ?? candidates.find((item) => item.selectable)
   const applied = state.applications
     .filter((item) => item.invoiceId === invoice.id)
     .map((item) => ({ item, movement: state.movements.find((movement) => movement.id === item.movementId) }))
-    .filter((entry) => entry.movement)
-  const suggestion = state.movements.find((movement) => movement.reconciliation === 'por_revisar' && movement.suggestionIds.includes(invoice.id))
+    .filter((entry): entry is { item: (typeof state.applications)[number]; movement: NonNullable<(typeof entry)['movement']> } => Boolean(entry.movement))
   const printed = invoicePdf(invoice)
-  const flow = invoiceFlow(invoice, state.applications)
+  const xml = invoiceXml(invoice)
+  const uso = usoLabel(invoice.usoCfdi).replace(`${invoice.usoCfdi} `, '')
+  const pill = invoice.vigencia === 'cancelado' ? 'Cancelada' : status === 'pagada' ? 'Conciliada' : 'Vigente'
+  const take = selected ? Math.min(movementRemaining(selected.movement, state.applications), pending) : 0
+  const after = pending - take
+  const actionLabel = after > 0 ? `Aplicar parcialidad · queda ${money(after)}` : 'Conciliar factura'
+
+  function copyUuid() {
+    const done = () => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    }
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(invoice!.uuid).then(done).catch(done)
+      return
+    }
+    done()
+  }
+
+  function openSat() {
+    const received = invoice!.direction === 'recibida'
+    const emisor = received ? invoice!.rfc : 'DLC980214AB3'
+    const receptor = received ? 'DLC980214AB3' : invoice!.rfc
+    const total = (invoice!.total / 100).toFixed(2)
+    const url = `https://verificacfdi.facturaelectronica.sat.gob.mx/default.aspx?id=${encodeURIComponent(invoice!.uuid)}&re=${encodeURIComponent(emisor)}&rr=${encodeURIComponent(receptor)}&tt=${encodeURIComponent(total)}`
+    window.open(url, '_blank', 'noopener,noreferrer')
+    setMenu(false)
+  }
 
   return (
-    <div className="page detail">
-      <button type="button" className="btn quiet" onClick={closeDetail}>
-        {state.detailBack?.detail?.type === 'movement'
-          ? '← Volver al movimiento'
-          : state.detailBack?.detail?.type === 'party'
-            ? '← Volver'
-            : '← Volver a facturas'}
+    <div className="page sat-detail">
+      <button type="button" className="sat-back" onClick={closeDetail}>
+        ← {state.detailBack?.detail?.type === 'movement' ? 'Volver al movimiento' : state.detailBack?.detail?.type === 'party' ? 'Volver' : 'Volver a facturas'}
       </button>
-      <h1>
-        {invoice.folio}
-        {invoice.vigencia === 'cancelado' ? <span className="muted"> · Cancelada</span> : null}
-      </h1>
-      <PartyLines name={invoice.name} />
-      <p>
-        {usoLabel(invoice.usoCfdi)} · {formaLabel(invoice.formaPago)} · {invoice.metodo}
-      </p>
-      <div className="detail-strip">
-        {flow.steps.map((step) => (
-          <span key={step.key} className="detail-step">
-            <StatusDot done={step.done} fresh={false} label={STEP_LABEL[step.key]} detail={step.text} />
-            <span className="muted">{STEP_LABEL[step.key]}</span>
-          </span>
-        ))}
-        {flow.complete && <span className="complete">Completo</span>}
-      </div>
-      <p className="muted uuid">UUID {invoice.uuid}</p>
-      <div className="sentences">
-        {invoiceSentences(invoice, state.invoices, state.movements, state.applications, state.complementos).map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </div>
-      {applied.length > 0 && (
-        <div className="stack">
-          <h2>Movimientos aplicados</h2>
-          {applied.map((entry) => (
-            <button key={entry.item.id} type="button" className="link" onClick={() => openDetail({ type: 'movement', id: entry.movement!.id })}>
-              Ver movimiento del {formatDate(entry.movement!.date)} · {money(entry.item.amount)}
-            </button>
-          ))}
+      <header className="sat-head">
+        <div className="sat-title">
+          <h1>{invoice.folio}</h1>
+          <span className={`sat-pill${pill === 'Conciliada' ? ' on' : ''}${pill === 'Cancelada' ? ' off' : ''}`}>{pill}</span>
         </div>
-      )}
-      {suggestion && (
-        <button type="button" className="btn primary" onClick={() => openReconcile(suggestion.id)}>
-          Revisar coincidencia
-        </button>
-      )}
-      <div className="stack">
-        <h2>Documentos de muestra</h2>
-        <article className="doc-card">
-          <div>
-            <strong>Representación impresa</strong>
-            <p>MUESTRA · SIN VALIDEZ OFICIAL</p>
-          </div>
-          <div className="doc-actions">
-            <button type="button" className="btn primary" onClick={() => openPdf(printed, `Factura ${invoice.folio}`)}>
-              Ver PDF
+        <div className="sat-tools">
+          <button type="button" className="sat-tool" onClick={() => openPdf(printed, `Factura ${invoice.folio}`)}>
+            Vista previa (SAT)
+          </button>
+          <button type="button" className="sat-tool" onClick={() => downloadFile(printed)}>
+            PDF
+          </button>
+          <button type="button" className="sat-tool" onClick={() => downloadFile(xml)}>
+            XML
+          </button>
+          <div className="sat-more">
+            <button type="button" className="sat-tool sat-dots" aria-expanded={menu} aria-label="Más acciones" onClick={() => setMenu((value) => !value)}>
+              ⋯
             </button>
-            <button type="button" className="btn quiet" onClick={() => downloadFile(printed)}>
-              Descargar
-            </button>
+            {menu && (
+              <div className="sat-menu" role="menu">
+                <button type="button" onClick={copyUuid}>
+                  {copied ? 'UUID copiado' : 'Copiar UUID'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadFile(xml)
+                    setMenu(false)
+                  }}
+                >
+                  Descargar XML
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadFile(printed)
+                    setMenu(false)
+                  }}
+                >
+                  Descargar PDF
+                </button>
+                <button type="button" onClick={openSat}>
+                  Ver en el SAT
+                </button>
+              </div>
+            )}
           </div>
-        </article>
-        {docs.map((doc) => {
-          const file = complementoPdf(invoice, doc)
-          return (
-            <article key={doc.id} className="doc-card">
-              <div>
-                <strong>Complemento {doc.folio}</strong>
-                <p>
-                  {formatDate(doc.fecha)} · {money(doc.amount)}
-                </p>
-              </div>
-              <div className="doc-actions">
-                <button type="button" className="btn primary" onClick={() => openPdf(file, `Complemento ${invoice.folio}`)}>
-                  Ver PDF
-                </button>
-                <button type="button" className="btn quiet" onClick={() => downloadFile(file)}>
-                  Descargar
-                </button>
-              </div>
-            </article>
-          )
-        })}
-        {invoice.complemento === 'pendiente' && (
-          <button type="button" className="btn primary" onClick={() => simulateComplemento(invoice.id)}>
-            Simular llegada del complemento
+        </div>
+      </header>
+      <dl className="sat-grid">
+        <div>
+          <dt>RFC</dt>
+          <dd>{invoice.rfc}</dd>
+        </div>
+        <div>
+          <dt>Razón social</dt>
+          <dd className="sat-who">
+            {showApodo && <span className="sat-apodo">{apodo}</span>}
+            {showApodo && <span aria-hidden="true">·</span>}
+            <span className="sat-razon">{razon}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Fecha de emisión</dt>
+          <dd>{formatDate(invoice.issueDate)}</dd>
+        </div>
+        <div>
+          <dt>Monto</dt>
+          <dd>{money(invoice.total)} MXN</dd>
+        </div>
+        <div>
+          <dt>Uso CFDI</dt>
+          <dd>{uso}</dd>
+        </div>
+        <div>
+          <dt>Forma de pago</dt>
+          <dd>{formaLabel(invoice.formaPago)}</dd>
+        </div>
+        <div>
+          <dt>Método de pago</dt>
+          <dd>
+            <span className="sat-metodo">{invoice.metodo}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Complemento de pago</dt>
+          <dd>
+            {invoice.metodo === 'PUE' || invoice.complemento === 'no_aplica'
+              ? 'No aplica'
+              : pending > 0
+                ? `Saldo ${money(pending)}`
+                : invoice.complemento === 'recibido'
+                  ? 'Recibido'
+                  : 'Pendiente'}
+          </dd>
+        </div>
+      </dl>
+      <hr className="sat-rule" />
+      <section className="sat-bank">
+        <h2>Posibles movimientos bancarios</h2>
+        {candidates.length > 0 ? (
+          <p className="sat-sub">
+            Encontramos {candidates.length} {candidates.length === 1 ? 'movimiento que puede coincidir' : 'movimientos que pueden coincidir'} con esta factura.
+          </p>
+        ) : applied.length === 0 ? (
+          <p className="sat-sub">No encontramos movimientos.</p>
+        ) : (
+          <p className="sat-sub">Esta factura ya tiene pagos del banco.</p>
+        )}
+        {applied.length > 0 && (
+          <ul className="sat-moves">
+            {applied.map((entry) => {
+              const full = `${entry.movement.concept}${entry.movement.reference ? ` · ${entry.movement.reference}` : ''}`
+              const opened = openConcept === entry.movement.id
+              return (
+                <li key={entry.item.id} className="sat-move fixed">
+                  <div className="sat-move-main">
+                    <span>
+                      <strong>{accountLine(entry.movement.accountId, entry.movement.concept)}</strong>
+                      <button type="button" className={`sat-concept${opened ? ' open' : ''}`} title={full} onClick={() => setOpenConcept(opened ? null : entry.movement.id)}>
+                        {full}
+                      </button>
+                    </span>
+                    <span>{formatDate(entry.movement.date)}</span>
+                    <span className="sat-amt">{money(entry.item.amount)} MXN</span>
+                  </div>
+                  <div className="sat-tags">
+                    <span>{movementKind(entry.movement.concept)}</span>
+                    <span>Aplicado</span>
+                    <button type="button" className="sat-undo" onClick={() => undoReconcile(entry.movement.id)}>
+                      Deshacer
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {candidates.length > 0 && (
+          <ul className="sat-moves">
+            {candidates.map((candidate) => {
+              const full = `${candidate.movement.concept}${candidate.movement.reference ? ` · ${candidate.movement.reference}` : ''}`
+              const opened = openConcept === candidate.movement.id
+              const amount = candidate.selectable ? movementRemaining(candidate.movement, state.applications) : paymentOf(candidate.movement)
+              return (
+                <li key={candidate.movement.id} className="sat-move">
+                  <label className="sat-move-main">
+                    <input
+                      type="radio"
+                      name={`mov-${invoice.id}`}
+                      checked={selected?.movement.id === candidate.movement.id}
+                      disabled={!candidate.selectable}
+                      onChange={() => setPicked(candidate.movement.id)}
+                    />
+                    <span>
+                      <strong>{accountLine(candidate.movement.accountId, candidate.movement.concept)}</strong>
+                      <button
+                        type="button"
+                        className={`sat-concept${opened ? ' open' : ''}`}
+                        title={full}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          setOpenConcept(opened ? null : candidate.movement.id)
+                        }}
+                      >
+                        {full}
+                      </button>
+                    </span>
+                    <span>{formatDate(candidate.movement.date)}</span>
+                    <span className="sat-amt">{money(amount)} MXN</span>
+                  </label>
+                  <div className="sat-tags">
+                    <span>{movementKind(candidate.movement.concept)}</span>
+                    {candidate.reasons.length > 0 && <span className="why">{candidate.reasons.join(' · ')}</span>}
+                    {candidate.usedFolios.length > 0 && <span className="used">Usado en {candidate.usedFolios.join(', ')}</span>}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {selected && pending > 0 && (
+          <button type="button" className="btn sat-go" onClick={() => confirmReconcile(selected.movement.id, [invoice.id])}>
+            {actionLabel}
           </button>
         )}
-      </div>
+        {candidates.length === 0 && applied.length === 0 && (
+          <button
+            type="button"
+            className="btn sat-go"
+            onClick={() => setBankFilters({ ...EMPTY_BANK_FILTERS, query: invoice.rfc })}
+          >
+            Buscar en el banco
+          </button>
+        )}
+      </section>
     </div>
   )
 }

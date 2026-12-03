@@ -115,6 +115,32 @@ export function fiscalPdf(doc: 'constancia' | 'opinion', consultedAt: string) {
   return blobFrom(bytes, 'opinion-cumplimiento-muestra.pdf')
 }
 
+export function invoiceXml(invoice: Invoice): { blob: Blob; filename: string } {
+  const received = invoice.direction === 'recibida'
+  const emisorRfc = received ? invoice.rfc : COMPANY.rfc
+  const emisorNombre = received ? invoice.name : COMPANY.name
+  const receptorRfc = received ? COMPANY.rfc : invoice.rfc
+  const receptorNombre = received ? COMPANY.name : invoice.name
+  const total = (invoice.total / 100).toFixed(2)
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Folio="${escapeXml(invoice.folio)}" Fecha="${invoice.issueDate}T12:00:00" SubTotal="${total}" Total="${total}" Moneda="MXN" TipoDeComprobante="I" MetodoPago="${invoice.metodo}" FormaPago="${escapeXml(invoice.formaPago)}" Exportacion="01" LugarExpedicion="44940">
+  <cfdi:Emisor Rfc="${escapeXml(emisorRfc)}" Nombre="${escapeXml(emisorNombre)}" RegimenFiscal="601"/>
+  <cfdi:Receptor Rfc="${escapeXml(receptorRfc)}" Nombre="${escapeXml(receptorNombre)}" DomicilioFiscalReceptor="44940" RegimenFiscalReceptor="601" UsoCFDI="${escapeXml(invoice.usoCfdi)}"/>
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="01010101" Cantidad="1" ClaveUnidad="ACT" Descripcion="${escapeXml(invoice.concept)}" ValorUnitario="${total}" Importe="${total}" ObjetoImp="01"/>
+  </cfdi:Conceptos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital Version="1.1" UUID="${escapeXml(invoice.uuid)}" FechaTimbrado="${invoice.issueDate}T12:00:00"/>
+  </cfdi:Complemento>
+</cfdi:Comprobante>
+`
+  return { blob: new Blob([xml], { type: 'application/xml' }), filename: `factura-${invoice.folio}.xml` }
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
 export function invoicePdf(invoice: Invoice) {
   const bytes = makePdf([
     { text: 'MUESTRA · SIN VALIDEZ OFICIAL', size: 11, bold: true, y: 730 },
