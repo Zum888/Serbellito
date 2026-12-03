@@ -535,14 +535,54 @@ export function filterMovements(
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
 }
 
+export type InvoiceListStatus = 'conciliada' | 'por_confirmar' | 'sin_vincular' | 'sin_complemento'
+
+export function listStatus(invoice: Invoice, movements: Movement[], applications: Application[]): InvoiceListStatus {
+  if (invoice.vigencia === 'cancelado') return 'sin_vincular'
+  const pago = paymentStatus(invoice, applications)
+  const linked = applications.some((item) => item.invoiceId === invoice.id)
+  const suggested = movements.some(
+    (item) =>
+      item.reconciliation === 'por_revisar' &&
+      item.suggestionIds.includes(invoice.id) &&
+      !applications.some((app) => app.movementId === item.id),
+  )
+  if (invoice.metodo === 'PPD' && invoice.complemento === 'pendiente' && pago === 'pagada') return 'sin_complemento'
+  if (pago === 'pagada' && invoice.complemento !== 'pendiente') return 'conciliada'
+  if (suggested) return 'por_confirmar'
+  if (!linked) return 'sin_vincular'
+  return 'por_confirmar'
+}
+
+function montoBucket(total: number, bucket: string): boolean {
+  const pesos = total / 100
+  if (bucket === 'hasta-1000') return pesos <= 1000
+  if (bucket === '1000-5000') return pesos > 1000 && pesos <= 5000
+  if (bucket === '5000-20000') return pesos > 5000 && pesos <= 20000
+  if (bucket === 'mas-20000') return pesos > 20000
+  return true
+}
+
 export function filterInvoices(
   invoices: Invoice[],
   applications: Application[],
-  filters: { query: string; party: string; vigencia: string; pago: string; complemento: string; from: string; to: string },
+  filters: {
+    query: string
+    party: string
+    vigencia: string
+    pago: string
+    complemento: string
+    metodo?: string
+    uso?: string
+    monto?: string
+    from: string
+    to: string
+  },
   tab: 'recibidas' | 'emitidas',
 ): Invoice[] {
   const direction = tab === 'recibidas' ? 'recibida' : 'emitida'
   const query = norm(filters.query)
+  const digits = filters.query.replace(/\D/g, '')
   return invoices
     .filter((invoice) => invoice.direction === direction)
     .filter((invoice) => {
@@ -550,10 +590,15 @@ export function filterInvoices(
       if (filters.vigencia !== 'todas' && invoice.vigencia !== filters.vigencia) return false
       if (filters.pago !== 'todas' && paymentStatus(invoice, applications) !== filters.pago) return false
       if (filters.complemento !== 'todas' && invoice.complemento !== filters.complemento) return false
+      if (filters.metodo && filters.metodo !== 'todas' && invoice.metodo !== filters.metodo) return false
+      if (filters.uso && filters.uso !== 'todas' && invoice.usoCfdi !== filters.uso) return false
+      if (filters.monto && filters.monto !== 'todas' && !montoBucket(invoice.total, filters.monto)) return false
       if (filters.from && invoice.issueDate < filters.from) return false
       if (filters.to && invoice.issueDate > filters.to) return false
       if (!query) return true
-      return norm(`${partySearchText(invoice.name)} ${invoice.rfc} ${invoice.folio} ${invoice.uuid} ${invoice.usoCfdi} ${invoice.formaPago} ${invoice.metodo}`).includes(query)
+      const text = norm(`${partySearchText(invoice.name)} ${invoice.rfc} ${invoice.folio} ${invoice.uuid} ${invoice.usoCfdi} ${invoice.formaPago} ${invoice.metodo} ${money(invoice.total)}`)
+      const pesos = String(Math.round(invoice.total / 100))
+      return text.includes(query) || (digits.length >= 3 && pesos.includes(digits))
     })
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || a.folio.localeCompare(b.folio, 'es-MX'))
 }

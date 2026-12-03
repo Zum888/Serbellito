@@ -1,23 +1,22 @@
-import { useEffect, useState } from 'react'
-import { ACCOUNTS, accountLabel, formaCorta, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
+import { useState } from 'react'
+import { ACCOUNTS, USO_CFDI, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
-  attentionItems,
   filterInvoices,
   invoiceCandidates,
-  invoicesWithoutRelation,
+  listStatus,
   movementRemaining,
-  movementsWithoutRelation,
   partiesFor,
   paymentOf,
   paymentStatus,
   pendingBalance,
   visibleFlow,
 } from '../domain'
+import type { InvoiceListStatus } from '../domain'
 import { formatDate, money } from '../format'
 import { EMPTY_INVOICE_FILTERS, useStore } from '../store'
 import { complementoPdf, invoicePdf, invoiceXml } from '../pdf'
 import type { FlowStep } from '../domain'
-import type { Invoice, Movement, PartyNickname, PartyProfile } from '../types'
+import type { Invoice, PartyNickname, PartyProfile } from '../types'
 import { MxDate } from './fields'
 
 const STEP_LABEL: Record<FlowStep['key'], string> = {
@@ -53,53 +52,71 @@ function StatusDot({ done, fresh, label, detail }: { done: boolean; fresh: boole
   )
 }
 
+const STATUS_CHIPS: { id: InvoiceListStatus; label: string; mark: string }[] = [
+  { id: 'conciliada', label: 'Conciliadas', mark: 'green' },
+  { id: 'por_confirmar', label: 'Por confirmar', mark: 'amber' },
+  { id: 'sin_vincular', label: 'Sin vincular', mark: 'red' },
+  { id: 'sin_complemento', label: 'Sin complemento', mark: 'ring' },
+]
+
+const STATUS_LABEL: Record<InvoiceListStatus, string> = {
+  conciliada: 'Conciliada',
+  por_confirmar: 'Por confirmar',
+  sin_vincular: 'Sin vincular',
+  sin_complemento: 'Sin complemento',
+}
+
+function usoLine(code: string): string {
+  const label = usoLabel(code)
+  if (label === code) return code
+  return `${code} · ${label.slice(code.length).trim()}`
+}
+
+function bankMark(linked: boolean, suggested: boolean): 'green' | 'amber' | 'red' {
+  if (linked) return 'green'
+  if (suggested) return 'amber'
+  return 'red'
+}
+
 export function Facturas() {
-  const { state, setInvoiceTab, setInvoiceFilters, openDetail, openReconcile, navigate } = useStore()
+  const { state, setInvoiceTab, setInvoiceFilters, openDetail } = useStore()
   const guided = state.guided
   const freshIds = new Set(guided?.phase === 'running' ? guided.order.slice(Math.max(0, guided.step - 8), guided.step) : [])
-  const [looseOpen, setLooseOpen] = useState(false)
-  useEffect(() => {
-    if (state.guided?.phase === 'done') setLooseOpen(true)
-  }, [state.guided?.phase])
+  const [more, setMore] = useState(false)
+  const [dateDesc, setDateDesc] = useState(true)
+  const [picked, setPicked] = useState<string[]>([])
   if (state.detail?.type === 'invoice') return <InvoiceDetail id={state.detail.id} />
 
-  const total = state.invoices.filter((invoice) => invoice.direction === (state.invoiceTab === 'recibidas' ? 'recibida' : 'emitida')).length
-  const rows = filterInvoices(state.invoices, state.applications, state.invoiceFilters, state.invoiceTab)
   const parties = partiesFor(state.invoices, state.invoiceTab)
   const filters = state.invoiceFilters
-  const active = Boolean(filters.query || filters.from || filters.to || filters.party !== 'todas' || filters.vigencia !== 'todas' || filters.pago !== 'todas' || filters.complemento !== 'todas')
-  const pending = attentionItems(state).length
-  const looseInvoices = invoicesWithoutRelation(state.invoices, state.applications)
-  const looseMovements = movementsWithoutRelation(state.movements, state.applications)
+  const base = filterInvoices(state.invoices, state.applications, filters, state.invoiceTab)
+  const counts: Record<InvoiceListStatus, number> = {
+    conciliada: 0,
+    por_confirmar: 0,
+    sin_vincular: 0,
+    sin_complemento: 0,
+  }
+  for (const invoice of base) counts[listStatus(invoice, state.movements, state.applications)] += 1
+  const filtered =
+    filters.estado === 'todas'
+      ? base
+      : base.filter((invoice) => listStatus(invoice, state.movements, state.applications) === filters.estado)
+  const rows = dateDesc ? filtered : [...filtered].reverse()
+  const extra = Boolean(filters.party !== 'todas' || filters.vigencia !== 'todas' || filters.pago !== 'todas' || filters.complemento !== 'todas')
+  const allPicked = rows.length > 0 && rows.every((invoice) => picked.includes(invoice.id))
+
+  function togglePick(id: string) {
+    setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+  }
 
   return (
     <div className="page">
       <header className="page-head">
         <div>
           <h1>Facturas SAT</h1>
-          <p className="muted">100 comprobantes de la demostración. Los complementos no entran en esa cuenta.</p>
+          <p className="muted">{state.invoices.length} comprobantes de la demostración. Los complementos no entran en esa cuenta.</p>
         </div>
-        <button type="button" className="btn quiet attention-jump" onClick={() => navigate('inicio')}>
-          Necesita tu atención · {pending}
-        </button>
       </header>
-      <button type="button" className={`loose-strip${looseOpen ? ' on' : ''}`} aria-expanded={looseOpen} onClick={() => setLooseOpen((open) => !open)}>
-        <span>Sin relación</span>
-        <span>
-          {looseInvoices.length} {looseInvoices.length === 1 ? 'factura' : 'facturas'} · {looseMovements.length}{' '}
-          {looseMovements.length === 1 ? 'movimiento' : 'movimientos'}
-        </span>
-      </button>
-      {looseOpen && (
-        <Unmatched
-          invoices={looseInvoices}
-          movements={looseMovements}
-          onInvoice={(id) => openDetail({ type: 'invoice', id })}
-          onMovement={(movement) =>
-            movement.reconciliation === 'por_revisar' ? openReconcile(movement.id) : openDetail({ type: 'movement', id: movement.id })
-          }
-        />
-      )}
       {guided?.phase === 'running' && freshIds.size > 0 && (
         <div className="fresh-panel" data-testid="recien">
           <p>Acaban de coincidir</p>
@@ -128,65 +145,92 @@ export function Facturas() {
           Emitidas
         </button>
       </div>
-      <div className="filters">
+      <div className="sat-stats" data-testid="status-chips">
+        {STATUS_CHIPS.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            className={`sat-stat ${chip.id}${filters.estado === chip.id ? ' on' : ''}`}
+            aria-pressed={filters.estado === chip.id}
+            onClick={() => setInvoiceFilters({ ...filters, estado: filters.estado === chip.id ? 'todas' : chip.id })}
+          >
+            <i className={`mark ${chip.mark}`} aria-hidden="true" />
+            {chip.label}
+            <b>{counts[chip.id].toLocaleString('es-MX')}</b>
+          </button>
+        ))}
+      </div>
+      <div className="sat-bar">
         <label className="field grow">
-          <span>Buscar</span>
+          <span className="clip-label">Buscar</span>
           <input
             value={filters.query}
-            placeholder="Subnombre, RFC, folio o UUID"
+            placeholder="Buscar por folio, RFC, razón social o monto"
             onChange={(event) => setInvoiceFilters({ ...filters, query: event.target.value })}
           />
         </label>
-        <label className="field">
-          <span>{state.invoiceTab === 'recibidas' ? 'Proveedor' : 'Cliente'}</span>
-          <select value={filters.party} onChange={(event) => setInvoiceFilters({ ...filters, party: event.target.value })}>
-            <option value="todas">Todos</option>
-            {parties.map((party) => {
-              const known = partyByName(party)
-              return (
-                <option key={party} value={party}>
-                  {known ? `${known.subnombre} · ${known.razonSocial}` : party}
-                </option>
-              )
-            })}
-          </select>
-        </label>
-        <label className="field">
-          <span>Vigencia</span>
-          <select value={filters.vigencia} onChange={(event) => setInvoiceFilters({ ...filters, vigencia: event.target.value })}>
-            <option value="todas">Todas</option>
-            <option value="vigente">Vigente</option>
-            <option value="cancelado">Cancelado</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Pago</span>
-          <select value={filters.pago} onChange={(event) => setInvoiceFilters({ ...filters, pago: event.target.value })}>
-            <option value="todas">Todos</option>
-            <option value="sin_pago">Sin pago identificado</option>
-            <option value="parcial">Parcial</option>
-            <option value="pagada">Pagada</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Complemento</span>
-          <select value={filters.complemento} onChange={(event) => setInvoiceFilters({ ...filters, complemento: event.target.value })}>
-            <option value="todas">Todos</option>
-            <option value="no_aplica">No aplica</option>
-            <option value="pendiente">Pendiente</option>
-            <option value="recibido">Recibido</option>
-          </select>
-        </label>
-        <MxDate label="Desde" value={filters.from} onChange={(from) => setInvoiceFilters({ ...filters, from })} />
-        <MxDate label="Hasta" value={filters.to} onChange={(to) => setInvoiceFilters({ ...filters, to })} />
-        {active && (
-          <button type="button" className="btn quiet" onClick={() => setInvoiceFilters(EMPTY_INVOICE_FILTERS)}>
-            Limpiar filtros
+        <select aria-label="Método" value={filters.metodo} onChange={(event) => setInvoiceFilters({ ...filters, metodo: event.target.value })}>
+          <option value="todas">Método</option>
+          <option value="PUE">PUE</option>
+          <option value="PPD">PPD</option>
+        </select>
+        <select aria-label="Uso CFDI" value={filters.uso} onChange={(event) => setInvoiceFilters({ ...filters, uso: event.target.value })}>
+          <option value="todas">Uso CFDI</option>
+          {Object.entries(USO_CFDI).map(([code, name]) => (
+            <option key={code} value={code}>
+              {code} · {name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Monto" value={filters.monto} onChange={(event) => setInvoiceFilters({ ...filters, monto: event.target.value })}>
+          <option value="todas">Monto</option>
+          <option value="hasta-1000">Hasta $1,000</option>
+          <option value="1000-5000">$1,000 a $5,000</option>
+          <option value="5000-20000">$5,000 a $20,000</option>
+          <option value="mas-20000">Más de $20,000</option>
+        </select>
+        <div className="dates">
+          <MxDate label="Desde" value={filters.from} onChange={(from) => setInvoiceFilters({ ...filters, from })} />
+          <span className="date-dash" aria-hidden="true">–</span>
+          <MxDate label="Hasta" value={filters.to} onChange={(to) => setInvoiceFilters({ ...filters, to })} />
+        </div>
+        <div className="more-filters">
+          <button type="button" className={`sat-tool${more || extra ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore((open) => !open)}>
+            Más filtros
           </button>
-        )}
+          {more && (
+            <div className="more-panel">
+              <label className="field">
+                <span>Vigencia</span>
+                <select value={filters.vigencia} onChange={(event) => setInvoiceFilters({ ...filters, vigencia: event.target.value })}>
+                  <option value="todas">Todas</option>
+                  <option value="vigente">Vigente</option>
+                  <option value="cancelado">Cancelado</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>{state.invoiceTab === 'recibidas' ? 'Proveedor' : 'Cliente'}</span>
+                <select value={filters.party} onChange={(event) => setInvoiceFilters({ ...filters, party: event.target.value })}>
+                  <option value="todas">Todos</option>
+                  {parties.map((party) => {
+                    const known = partyByName(party)
+                    return (
+                      <option key={party} value={party}>
+                        {known ? `${known.subnombre} · ${known.razonSocial}` : party}
+                      </option>
+                    )
+                  })}
+                </select>
+              </label>
+              <button type="button" className="btn quiet" onClick={() => setInvoiceFilters(EMPTY_INVOICE_FILTERS)}>
+                Limpiar filtros
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       <p className="count" data-testid="invoice-count">
-        {rows.length} de {total}
+        {rows.length.toLocaleString('es-MX')} {rows.length === 1 ? 'factura' : 'facturas'}
       </p>
       {state.guided?.phase === 'running' && (
         <p className="count" data-testid="guided-progress">
@@ -203,70 +247,90 @@ export function Facturas() {
       ) : (
         <div className="table-wrap">
           <table className="invoice-table">
-            <colgroup>
-              <col className="col-folio" />
-              <col className="col-name" />
-              <col className="col-rfc" />
-              <col className="col-uso" />
-              <col className="col-date" />
-              <col className="col-forma" />
-              <col className="col-metodo" />
-              <col className="col-money" />
-              <col className="col-menu" />
-            </colgroup>
             <thead>
               <tr>
+                <th className="col-check">
+                  <input
+                    type="checkbox"
+                    aria-label="Seleccionar facturas"
+                    checked={allPicked}
+                    onChange={() => setPicked(allPicked ? [] : rows.map((invoice) => invoice.id))}
+                  />
+                </th>
                 <th>Folio</th>
-                <th>Razón social o apodo</th>
+                <th>
+                  <button type="button" className="sort" onClick={() => setDateDesc((value) => !value)}>
+                    Fecha {dateDesc ? '↓' : '↑'}
+                  </button>
+                </th>
+                <th>Razón social / Apodo</th>
                 <th>RFC</th>
-                <th title="Uso de CFDI">Uso</th>
-                <th>Fecha</th>
-                <th title="Forma de pago">Forma</th>
+                <th>Uso CFDI</th>
                 <th>Método</th>
                 <th className="num">Monto</th>
-                <th className="col-menu">
-                  <span className="clip-label">Estado</span>
+                <th className="col-mark">Banco</th>
+                <th className="col-mark">Complemento</th>
+                <th>Estado</th>
+                <th className="col-go">
+                  <span className="clip-label">Abrir</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((invoice) => {
-                const flow = visibleFlow(invoice, state.applications, guided)
                 const fresh = freshIds.has(invoice.id)
                 const party = listName(invoice, state.nicknames, state.partyProfiles)
+                const status = listStatus(invoice, state.movements, state.applications)
+                const linked = state.applications.some((item) => item.invoiceId === invoice.id)
+                const suggested = state.movements.some(
+                  (item) => item.reconciliation === 'por_revisar' && item.suggestionIds.includes(invoice.id),
+                )
+                const complement = invoice.metodo === 'PUE' || invoice.complemento === 'no_aplica' ? 'dash' : invoice.complemento === 'recibido' ? 'green' : 'ring'
+                const uso = usoLine(invoice.usoCfdi)
                 return (
                   <tr
                     key={invoice.id}
-                    className={`click${fresh ? ' fresh' : ''}`}
+                    className={`click${fresh ? ' fresh' : ''}${picked.includes(invoice.id) ? ' picked' : ''}`}
                     data-guided-id={invoice.id}
                     onClick={() => openDetail({ type: 'invoice', id: invoice.id })}
                   >
+                    <td className="col-check" onClick={(event) => event.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleccionar ${invoice.folio}`}
+                        checked={picked.includes(invoice.id)}
+                        onChange={() => togglePick(invoice.id)}
+                      />
+                    </td>
                     <td>
                       <strong>{invoice.folio}</strong>
                     </td>
+                    <td>{formatDate(invoice.issueDate)}</td>
                     <td className="col-name" title={party.title}>
                       <span className="cell-clip">{party.text}</span>
                     </td>
-                    <td className="col-rfc" title={invoice.rfc}>
-                      {invoice.rfc}
+                    <td className="col-rfc">{invoice.rfc}</td>
+                    <td className="col-uso" title={uso}>
+                      <span className="cell-clip">{uso}</span>
                     </td>
-                    <td title={usoLabel(invoice.usoCfdi)}>{invoice.usoCfdi}</td>
-                    <td>{formatDate(invoice.issueDate)}</td>
-                    <td title={formaLabel(invoice.formaPago)}>{formaCorta(invoice.formaPago)}</td>
-                    <td>{invoice.metodo}</td>
-                    <td className="num">{money(invoice.total)}</td>
-                    <td className="col-menu">
-                      <div className="status-row">
-                        {flow.steps.map((step) => (
-                          <StatusDot
-                            key={step.key}
-                            done={step.done}
-                            fresh={fresh && step.done}
-                            label={STEP_LABEL[step.key]}
-                            detail={step.text}
-                          />
-                        ))}
-                      </div>
+                    <td>
+                      <span className="metodo-pill">{invoice.metodo}</span>
+                    </td>
+                    <td className="num">{money(invoice.total)} MXN</td>
+                    <td className="col-mark">
+                      <i className={`mark ${bankMark(linked, suggested)}`} aria-hidden="true" />
+                    </td>
+                    <td className="col-mark">
+                      {complement === 'dash' ? <span className="dash">—</span> : <i className={`mark ${complement}`} aria-hidden="true" />}
+                    </td>
+                    <td>
+                      <span className={`estado ${status}`}>
+                        {status === 'conciliada' && <i aria-hidden="true">✓</i>}
+                        {STATUS_LABEL[status]}
+                      </span>
+                    </td>
+                    <td className="col-go" aria-hidden="true">
+                      ›
                     </td>
                   </tr>
                 )
@@ -276,55 +340,6 @@ export function Facturas() {
         </div>
       )}
     </div>
-  )
-}
-
-function Unmatched({
-  invoices,
-  movements,
-  onInvoice,
-  onMovement,
-}: {
-  invoices: ReturnType<typeof invoicesWithoutRelation>
-  movements: Movement[]
-  onInvoice: (id: string) => void
-  onMovement: (movement: Movement) => void
-}) {
-  return (
-    <section className="unmatched loose-panel" data-testid="sin-relacion">
-      <div className="unmatched-cols">
-        <div>
-          <h3>Facturas sin relación</h3>
-          <ul>
-            {invoices.map((invoice) => (
-              <li key={invoice.id}>
-                <button type="button" onClick={() => onInvoice(invoice.id)}>
-                  <strong>{invoice.folio}</strong>
-                  <span>
-                    {invoice.name} · {money(invoice.total)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3>Movimientos sin relación</h3>
-          <ul>
-            {movements.map((movement) => (
-              <li key={movement.id}>
-                <button type="button" onClick={() => onMovement(movement)}>
-                  <strong>{formatDate(movement.date)}</strong>
-                  <span>
-                    {movement.concept} · {accountLabel(movement.accountId)} · {money(movement.cargo || movement.abono)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
   )
 }
 

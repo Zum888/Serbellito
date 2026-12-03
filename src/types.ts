@@ -111,6 +111,10 @@ export type InvoiceFilters = {
   vigencia: string
   pago: string
   complemento: string
+  metodo: string
+  uso: string
+  monto: string
+  estado: string
   from: string
   to: string
 }

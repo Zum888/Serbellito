@@ -8,6 +8,7 @@ import {
   movementsWithoutRelation,
   invoiceReconciliation,
   isChoiceCase,
+  listStatus,
   paymentStatus,
   paymentsWithoutInvoice,
   pendingBalance,
@@ -549,18 +550,176 @@ function build(): SeedData {
     },
   )
 
+  const demos: Array<{
+    id: string
+    folio: string
+    direction: 'recibida' | 'emitida'
+    name: string
+    total: number
+    metodo: 'PUE' | 'PPD'
+    date: string
+    uso: 'G01' | 'G03'
+    kind: 'pue' | 'ppd' | 'revisar' | 'suelta' | 'sincomp'
+    parts?: number[]
+    strips?: number[]
+    concept: string
+  }> = [
+    { id: '01', folio: 'D-501', direction: 'recibida', name: 'Harinera de Atemajac', total: 4180, metodo: 'PUE', date: '2026-11-28', uso: 'G01', kind: 'pue', concept: 'Harina de trigo en costal' },
+    { id: '02', folio: 'D-502', direction: 'recibida', name: 'Fletes del Pacífico', total: 2640, metodo: 'PUE', date: '2026-11-27', uso: 'G03', kind: 'pue', concept: 'Flete Guadalajara–Puerto Vallarta' },
+    { id: '03', folio: 'D-503', direction: 'recibida', name: 'Transportes Sierra Madre', total: 9150, metodo: 'PUE', date: '2026-11-26', uso: 'G03', kind: 'pue', concept: 'Flete Guadalajara–León' },
+    { id: '04', folio: 'D-504', direction: 'recibida', name: 'Papelera del Bajío', total: 6400, metodo: 'PPD', date: '2026-11-25', uso: 'G01', kind: 'ppd', parts: [4000, 2400], strips: [6400], concept: 'Papel kraft y cajas' },
+    { id: '05', folio: 'D-505', direction: 'recibida', name: 'Combustibles del Valle', total: 11250, metodo: 'PPD', date: '2026-11-24', uso: 'G03', kind: 'ppd', parts: [4000, 4000, 3250], strips: [8000, 3250], concept: 'Diésel para reparto' },
+    { id: '06', folio: 'D-506', direction: 'recibida', name: 'Refacciones Industriales GDL', total: 5430, metodo: 'PPD', date: '2026-11-22', uso: 'G01', kind: 'ppd', parts: [5430], strips: [5430], concept: 'Baleros y bandas' },
+    { id: '07', folio: 'D-507', direction: 'recibida', name: 'Comercializadora Altos', total: 3275, metodo: 'PUE', date: '2026-11-21', uso: 'G01', kind: 'revisar', concept: 'Botanas y dulces' },
+    { id: '08', folio: 'D-508', direction: 'recibida', name: 'Lubricantes Occidente', total: 7860, metodo: 'PUE', date: '2026-11-19', uso: 'G03', kind: 'revisar', concept: 'Aceite para montacargas' },
+    { id: '09', folio: 'D-509', direction: 'recibida', name: 'Empaques y Cajas del Sur', total: 2210, metodo: 'PUE', date: '2026-11-16', uso: 'G01', kind: 'suelta', concept: 'Cajas de cartón chicas' },
+    { id: '10', folio: 'D-510', direction: 'recibida', name: 'Papelera del Bajío', total: 1540, metodo: 'PUE', date: '2026-11-14', uso: 'G01', kind: 'suelta', concept: 'Bolsas de papel' },
+    { id: '11', folio: 'D-511', direction: 'recibida', name: 'Refacciones Industriales GDL', total: 4590, metodo: 'PPD', date: '2026-11-12', uso: 'G01', kind: 'sincomp', concept: 'Refacciones de banda' },
+    { id: '12', folio: 'D-512', direction: 'emitida', name: 'Abarrotes El Portal', total: 6720, metodo: 'PUE', date: '2026-11-28', uso: 'G01', kind: 'pue', concept: 'Venta de abarrotes' },
+    { id: '13', folio: 'D-513', direction: 'emitida', name: 'Mini Super La Paz', total: 3980, metodo: 'PUE', date: '2026-11-23', uso: 'G01', kind: 'pue', concept: 'Venta de abarrotes' },
+    { id: '14', folio: 'D-514', direction: 'emitida', name: 'Tiendas del Centro', total: 8640, metodo: 'PPD', date: '2026-11-18', uso: 'G01', kind: 'ppd', parts: [5000, 3640], strips: [8640], concept: 'Pedido semanal' },
+    { id: '15', folio: 'D-515', direction: 'emitida', name: 'Abarrotes San Juan', total: 5150, metodo: 'PPD', date: '2026-11-15', uso: 'G03', kind: 'ppd', parts: [5150], strips: [5150], concept: 'Surtido de tienda' },
+    { id: '16', folio: 'D-516', direction: 'emitida', name: 'Distribuciones Norte', total: 2980, metodo: 'PUE', date: '2026-11-13', uso: 'G01', kind: 'revisar', concept: 'Pedido de mostrador' },
+    { id: '17', folio: 'D-517', direction: 'emitida', name: 'Cremería La Rosa', total: 4410, metodo: 'PUE', date: '2026-11-11', uso: 'G01', kind: 'revisar', concept: 'Lácteos y embutidos' },
+    { id: '18', folio: 'D-518', direction: 'emitida', name: 'Abarrotes El Portal', total: 1875, metodo: 'PUE', date: '2026-11-09', uso: 'G03', kind: 'suelta', concept: 'Pedido menor' },
+    { id: '19', folio: 'D-519', direction: 'emitida', name: 'Mini Super La Paz', total: 7230, metodo: 'PPD', date: '2026-11-07', uso: 'G01', kind: 'sincomp', concept: 'Surtido quincenal' },
+    { id: '20', folio: 'D-520', direction: 'emitida', name: 'Distribuciones Norte', total: 12480, metodo: 'PUE', date: '2026-11-05', uso: 'G01', kind: 'pue', concept: 'Pedido de sucursal' },
+  ]
+
+  demos.forEach((demo, index) => {
+    const party = [...SUPPLIERS, ...CUSTOMERS].find((item) => item.name === demo.name)
+    if (!party) throw new Error(`Demo party missing ${demo.name}`)
+    const received = demo.direction === 'recibida'
+    const entry = add(invoice({
+      id: `inv-demo-${demo.id}`,
+      direction: demo.direction,
+      folio: demo.folio,
+      uuid: nextUuid(),
+      rfc: party.rfc,
+      name: party.name,
+      issueDate: demo.date,
+      total: cents(demo.total),
+      metodo: demo.metodo,
+      usoCfdi: demo.uso,
+      vigencia: 'vigente',
+      complemento: demo.kind === 'ppd' ? 'recibido' : demo.kind === 'sincomp' ? 'pendiente' : 'no_aplica',
+      concept: demo.concept,
+      formaPago: demo.metodo === 'PUE' ? '03' : '99',
+    }))
+    if (demo.kind === 'suelta') return
+    const accountId = index % 2 === 0 ? 'acc-bbva' : 'acc-banorte'
+    const parts = demo.parts ?? [demo.total]
+    if (parts.reduce((sum, part) => sum + part, 0) !== demo.total) throw new Error(`${demo.folio} payments`)
+    if (demo.kind === 'ppd') {
+      const strips = demo.strips ?? [demo.total]
+      if (strips.reduce((sum, part) => sum + part, 0) !== demo.total) throw new Error(`${demo.folio} complements`)
+      let cursor = 0
+      strips.forEach((strip, stripIndex) => {
+        complementos.push({
+          id: `comp-demo-${demo.id}-${stripIndex + 1}`,
+          invoiceId: entry.id,
+          folio: `CP-${demo.folio}-${stripIndex + 1}`,
+          uuid: nextUuid(),
+          fecha: addDays(entry.issueDate, 4 + stripIndex * 5),
+          amount: cents(strip),
+        })
+      })
+      parts.forEach((part, partIndex) => {
+        cursor += 1
+        const movement: Movement = {
+          id: `mov-demo-${demo.id}-${partIndex + 1}`,
+          date: addDays(entry.issueDate, 2 + partIndex * 4),
+          concept: received ? `SPEI ${party.name.toUpperCase()} PAGO ${partIndex + 1}` : `DEPOSITO SPEI ${party.name.toUpperCase()} PAGO ${partIndex + 1}`,
+          accountId: partIndex % 2 === 0 ? accountId : accountId === 'acc-bbva' ? 'acc-banorte' : 'acc-bbva',
+          cargo: received ? cents(part) : 0,
+          abono: received ? 0 : cents(part),
+          category: received ? party.category : 'cobros de clientes',
+          reconciliation: 'confirmada',
+          suggestionIds: [entry.id],
+          reference: `REF-${demo.folio}-${partIndex + 1}`,
+          origin: 'seed',
+        }
+        movements.push(movement)
+        applications.push({
+          id: `app-${movement.id}`,
+          movementId: movement.id,
+          invoiceId: entry.id,
+          amount: cents(part),
+          complemento: 'recibido',
+        })
+      })
+      if (cursor !== parts.length) throw new Error(`${demo.folio} payment count`)
+      return
+    }
+    const movement: Movement = {
+      id: `mov-demo-${demo.id}`,
+      date: addDays(entry.issueDate, demo.kind === 'revisar' ? 3 : 2),
+      concept: received ? `SPEI ${party.name.toUpperCase()}` : `DEPOSITO SPEI ${party.name.toUpperCase()}`,
+      accountId,
+      cargo: received ? entry.total : 0,
+      abono: received ? 0 : entry.total,
+      category: received ? party.category : 'cobros de clientes',
+      reconciliation: demo.kind === 'revisar' ? 'por_revisar' : 'confirmada',
+      suggestionIds: [entry.id],
+      reference: `REF-${demo.folio}`,
+      origin: 'seed',
+    }
+    movements.push(movement)
+    if (demo.kind === 'revisar') return
+    applications.push({
+      id: `app-${movement.id}`,
+      movementId: movement.id,
+      invoiceId: entry.id,
+      amount: entry.total,
+      complemento: demo.kind === 'sincomp' ? 'pendiente' : undefined,
+    })
+  })
+
   return { invoices, movements, applications, complementos }
 }
 
 function assertSeed(data: SeedData) {
   const received = data.invoices.filter((item) => item.direction === 'recibida')
   const issued = data.invoices.filter((item) => item.direction === 'emitida')
-  if (received.length !== 70 || issued.length !== 30) {
+  const demos = data.invoices.filter((item) => item.id.startsWith('inv-demo-'))
+  if (demos.length !== 20) throw new Error(`Demo invoices ${demos.length}`)
+  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length) {
+    throw new Error(`CFDI counts ${received.length}/${issued.length}`)
+  }
+  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
   const folios = new Set(data.invoices.map((item) => item.folio))
   const uuids = new Set(data.invoices.map((item) => item.uuid))
-  if (folios.size !== 100 || uuids.size !== 100) throw new Error('Duplicated folio or UUID')
+  if (folios.size !== data.invoices.length || uuids.size !== data.invoices.length) throw new Error('Duplicated folio or UUID')
+  const expectStatus = (id: string, status: ReturnType<typeof listStatus>) => {
+    const invoice = data.invoices.find((item) => item.id === id)
+    if (!invoice || listStatus(invoice, data.movements, data.applications) !== status) {
+      throw new Error(`${id} should be ${status}`)
+    }
+  }
+  expectStatus('inv-demo-01', 'conciliada')
+  expectStatus('inv-demo-04', 'conciliada')
+  expectStatus('inv-demo-05', 'conciliada')
+  expectStatus('inv-demo-07', 'por_confirmar')
+  expectStatus('inv-demo-09', 'sin_vincular')
+  expectStatus('inv-demo-11', 'sin_complemento')
+  expectStatus('inv-demo-12', 'conciliada')
+  expectStatus('inv-demo-16', 'por_confirmar')
+  expectStatus('inv-demo-18', 'sin_vincular')
+  expectStatus('inv-demo-19', 'sin_complemento')
+  const withStrips = ['inv-demo-04', 'inv-demo-05', 'inv-demo-06', 'inv-demo-14', 'inv-demo-15']
+  for (const id of withStrips) {
+    const docs = data.complementos.filter((item) => item.invoiceId === id)
+    const pays = data.applications.filter((item) => item.invoiceId === id)
+    if (docs.length < 1 || docs.length > 3 || pays.length < 1 || pays.length > 3) throw new Error(`${id} strips`)
+    const invoice = data.invoices.find((item) => item.id === id)!
+    if (docs.reduce((sum, item) => sum + item.amount, 0) !== invoice.total) throw new Error(`${id} strip total`)
+    if (pays.reduce((sum, item) => sum + item.amount, 0) !== invoice.total) throw new Error(`${id} pay total`)
+  }
+  if (data.complementos.some((item) => item.invoiceId === 'inv-demo-11' || item.invoiceId === 'inv-demo-19')) {
+    throw new Error('Paid PPD without complemento should not have a document')
+  }
   if (data.complementos.some((item) => data.invoices.some((invoice) => invoice.id === item.id))) {
     throw new Error('A complemento was counted as a CFDI')
   }
@@ -589,13 +748,24 @@ function assertSeed(data: SeedData) {
     throw new Error('Empaques invoices should be unapplied')
   }
   const items = attentionItems(data)
-  if (items.length !== 3) throw new Error(`Attention ${items.length}: ${items.map((item) => item.title).join(' | ')}`)
-  if (items[0]?.title !== 'Empaques de Occidente · $18,560') throw new Error(items[0]?.title ?? 'missing')
-  if (items[1]?.title !== 'Transportes Sierra Madre · $7,250') throw new Error(items[1]?.title ?? 'missing')
-  if (items[2]?.title !== 'Falta el complemento de R-055') throw new Error(items[2]?.title ?? 'missing')
+  const titles = items.map((item) => item.title)
+  if (!titles.includes('Empaques de Occidente · $18,560')) throw new Error(titles.join(' | '))
+  if (!titles.includes('Transportes Sierra Madre · $7,250')) throw new Error(titles.join(' | '))
+  if (!titles.includes('Falta el complemento de R-055')) throw new Error(titles.join(' | '))
+  const demoReview = data.movements.filter((item) => item.id.startsWith('mov-demo-') && item.reconciliation === 'por_revisar')
+  const demoComplement = demos.filter(
+    (item) => item.direction === 'recibida' && item.complemento === 'pendiente' && paymentStatus(item, data.applications) === 'pagada',
+  )
+  if (items.length !== 3 + demoReview.length + demoComplement.length) {
+    throw new Error(`Attention ${items.length}: ${titles.join(' | ')}`)
+  }
   const unbilled = paymentsWithoutInvoice(data.movements, data.applications)
   const unbilledTotal = unbilled.reduce((sum, movement) => sum + movement.cargo, 0)
-  if (unbilled.length !== 5 || unbilledTotal !== cents(48580)) throw new Error(`Unbilled ${unbilled.length} ${unbilledTotal}`)
+  const demoCargos = data.movements.filter((item) => item.id.startsWith('mov-demo-') && item.cargo > 0 && !data.applications.some((app) => app.movementId === item.id))
+  const demoCargo = demoCargos.reduce((sum, item) => sum + item.cargo, 0)
+  if (unbilled.length !== 5 + demoCargos.length || unbilledTotal !== cents(48580) + demoCargo) {
+    throw new Error(`Unbilled ${unbilled.length} ${unbilledTotal}`)
+  }
   const empaques = data.movements.find((item) => item.id === 'mov-empaques')!
   const sierra = data.movements.find((item) => item.id === 'mov-sierra')!
   if (isChoiceCase(empaques, data.invoices, data.applications) || !isChoiceCase(sierra, data.invoices, data.applications)) {

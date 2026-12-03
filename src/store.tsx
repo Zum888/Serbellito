@@ -73,6 +73,10 @@ export const EMPTY_INVOICE_FILTERS: InvoiceFilters = {
   vigencia: 'todas',
   pago: 'todas',
   complemento: 'todas',
+  metodo: 'todas',
+  uso: 'todas',
+  monto: 'todas',
+  estado: 'todas',
   from: '',
   to: '',
 }
@@ -169,7 +173,8 @@ function loadState(): AppState {
     const raw = localStorage.getItem(KEY)
     if (!raw) return freshState()
     const parsed = JSON.parse(raw) as AppState
-    if (parsed.version !== 2 || parsed.invoices?.length !== 100 || !Array.isArray(parsed.movements)) return freshState()
+    if (parsed.version !== 2 || parsed.invoices?.length !== SEED.invoices.length || !Array.isArray(parsed.movements)) return freshState()
+    parsed.invoiceFilters = { ...EMPTY_INVOICE_FILTERS, ...(parsed.invoiceFilters ?? {}) }
     if (parsed.invoices.some((invoice) => !invoice.usoCfdi || !invoice.formaPago)) return freshState()
     if (!Array.isArray(parsed.categoryRules)) parsed.categoryRules = EXAMPLE_RULES
     if (!Array.isArray(parsed.customCategories)) parsed.customCategories = []
