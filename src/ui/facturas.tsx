@@ -576,7 +576,12 @@ function InvoiceDetail({ id }: { id: string }) {
                   </div>
                   <div className="sat-tags">
                     <span>{movementKind(entry.movement.concept)}</span>
-                    {hasComplement && <span className="why">Conciliado automáticamente</span>}
+                    {hasComplement && (
+                      <span className="sat-done">
+                        <i aria-hidden="true">✓</i>
+                        Conciliado automáticamente
+                      </span>
+                    )}
                     <button type="button" className="sat-undo" onClick={() => undoReconcile(entry.movement.id)}>
                       Deshacer
                     </button>

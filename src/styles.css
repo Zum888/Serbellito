@@ -342,7 +342,23 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
   color: var(--muted);
   border: 1px solid var(--line);
 }
-.sat-tags .why { color: #1d5fae; background: #eef4fb; border-color: transparent; }
+.sat-tags .why { color: var(--muted); background: #fff; border-color: var(--line); }
+.sat-tags span.sat-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.sat-tags span.sat-done i {
+  color: #3ead69;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+}
 .sat-tags .used { color: var(--amber); background: #f8f3ea; border-color: transparent; }
 .sat-undo { cursor: pointer; }
 .sat-go {
