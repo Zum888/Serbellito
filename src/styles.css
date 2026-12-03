@@ -218,7 +218,7 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .page-head { justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
 .page h1 { font-size: 28px; letter-spacing: -0.03em; }
 .detail h1 { margin: 12px 0 6px; }
-.sat-detail { max-width: 1080px; }
+.sat-detail { width: 100%; }
 .sat-back {
   color: var(--muted);
   font-size: 14px;
@@ -279,15 +279,15 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .sat-menu button:hover { background: #f6f5f3; }
 .sat-grid {
   display: grid;
-  grid-template-columns: 0.9fr 1.7fr 1fr 0.9fr;
-  gap: 22px 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 32px;
   margin: 28px 0 8px;
 }
 .sat-grid dt { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
 .sat-grid dd { margin: 0; font-size: 16px; font-weight: 650; }
 .sat-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.35em; }
 .sat-apodo { font-weight: 650; }
-.sat-razon { text-transform: uppercase; white-space: nowrap; }
+.sat-razon { text-transform: uppercase; }
 .sat-metodo {
   display: inline-flex;
   padding: 2px 8px;
@@ -307,7 +307,14 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
   border-radius: 12px;
   background: #faf9f8;
 }
-.sat-strip p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; min-width: 0; }
+.sat-strip p {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  min-width: 0;
+}
 .sat-strip span { color: var(--muted); font-size: 14px; font-weight: 500; }
 .sat-strip .sat-amt { color: var(--text); font-weight: 650; }
 .sat-rule { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
@@ -316,8 +323,8 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .sat-moves { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid #f0eeeb; border-radius: 12px; overflow: hidden; background: #faf9f8; }
 .sat-move { padding: 12px 14px; }
 .sat-move + .sat-move { border-top: 1px solid #eeeae6; background: #fff; }
-.sat-move-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center; }
-.sat-move.fixed .sat-move-main { grid-template-columns: minmax(0, 1fr) auto auto; }
+.sat-move-main { display: grid; grid-template-columns: auto minmax(0, 1fr) max-content max-content; gap: 12px 28px; align-items: center; width: 100%; }
+.sat-move.fixed .sat-move-main { grid-template-columns: minmax(0, 1fr) max-content max-content; }
 .sat-concept {
   display: block;
   max-width: 100%;
