@@ -258,13 +258,13 @@ export function Facturas() {
                   />
                 </th>
                 <th>Folio</th>
+                <th>Razón social / Apodo</th>
+                <th>RFC</th>
                 <th>
                   <button type="button" className="sort" onClick={() => setDateDesc((value) => !value)}>
                     Fecha {dateDesc ? '↓' : '↑'}
                   </button>
                 </th>
-                <th>Razón social / Apodo</th>
-                <th>RFC</th>
                 <th>Uso CFDI</th>
                 <th>Método</th>
                 <th className="num">Monto</th>
@@ -305,11 +305,11 @@ export function Facturas() {
                     <td>
                       <strong>{invoice.folio}</strong>
                     </td>
-                    <td>{formatDate(invoice.issueDate)}</td>
                     <td className="col-name" title={party.title}>
                       <span className="cell-clip">{party.text}</span>
                     </td>
                     <td className="col-rfc">{invoice.rfc}</td>
+                    <td className="col-date">{formatDate(invoice.issueDate)}</td>
                     <td className="col-uso" title={uso}>
                       <span className="cell-clip">{uso}</span>
                     </td>

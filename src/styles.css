@@ -619,19 +619,20 @@ button:disabled { opacity: 0.45; cursor: default; }
   display: grid;
   width: 100%;
   grid-template-columns:
-    28px
     max-content
     max-content
-    minmax(0, 1.15fr)
-    max-content
-    minmax(0, 1.25fr)
+    minmax(0, max-content)
     max-content
     max-content
-    52px
-    92px
     max-content
-    16px;
-  column-gap: 12px;
+    max-content
+    max-content
+    max-content
+    max-content
+    max-content
+    max-content;
+  justify-content: space-between;
+  column-gap: 16px;
   font-size: 13.5px;
 }
 .invoice-table colgroup { display: none; }
@@ -655,11 +656,12 @@ button:disabled { opacity: 0.45; cursor: default; }
   border-bottom: 0;
 }
 .invoice-table .col-rfc,
+.invoice-table .col-date,
 .invoice-table .col-money,
+.invoice-table .col-uso,
 .invoice-table th:nth-child(2),
-.invoice-table td:nth-child(2),
-.invoice-table th:nth-child(3),
-.invoice-table td:nth-child(3) { min-width: max-content; }
+.invoice-table td:nth-child(2) { min-width: max-content; }
+.invoice-table td.col-name { overflow: hidden; }
 .invoice-table .col-mark { text-align: center; }
 .invoice-table .col-go { color: var(--muted); text-align: right; }
 .invoice-table tr.picked { background: #f7f6f4; }
