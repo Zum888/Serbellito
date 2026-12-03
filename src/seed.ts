@@ -662,7 +662,9 @@ function build(): SeedData {
       category: received ? party.category : 'cobros de clientes',
       reconciliation: demo.kind === 'revisar' ? 'por_revisar' : 'confirmada',
       suggestionIds: [entry.id],
-      reference: `REF-${demo.folio}`,
+      reference: demo.kind === 'revisar'
+        ? ({ '07': 'CLAVE RASTREO 2026112408', '08': 'CLAVE RASTREO 2026112185', '16': 'AUT 441902', '17': 'REF 0066104' } as Record<string, string>)[demo.id]
+        : `REF-${demo.folio}`,
       origin: 'seed',
     }
     movements.push(movement)
@@ -676,40 +678,40 @@ function build(): SeedData {
     })
   })
 
-  const alternatives: Record<string, Array<{ days: number; pesosOff: number; accountId: 'acc-bbva' | 'acc-banorte'; concept: string }>> = {
+  const alternatives: Record<string, Array<{ days: number; pesosOff: number; accountId: 'acc-bbva' | 'acc-banorte'; concept: string; reference: string }>> = {
     'inv-demo-07': [
-      { days: 1, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA PROVEEDOR REF 7721' },
-      { days: 6, pesosOff: -15, accountId: 'acc-bbva', concept: 'SPEI COMERCIALIZADORA ALTOS' },
-      { days: 5, pesosOff: -1175, accountId: 'acc-banorte', concept: 'PAGO RFC CAL990101A11' },
-      { days: 14, pesosOff: -1475, accountId: 'acc-bbva', concept: 'TARJETA COMERCIALIZADORA ALTOS' },
+      { days: 1, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA PROVEEDOR REF 7721', reference: 'REF 0048213' },
+      { days: 6, pesosOff: -15, accountId: 'acc-bbva', concept: 'SPEI COMERCIALIZADORA ALTOS', reference: 'CLAVE RASTREO 2026112106' },
+      { days: 5, pesosOff: -1175, accountId: 'acc-banorte', concept: 'PAGO RFC CAL990101A11', reference: 'AUT 554210' },
+      { days: 14, pesosOff: -1475, accountId: 'acc-bbva', concept: 'TARJETA COMERCIALIZADORA ALTOS', reference: 'REF 0048290' },
     ],
     'inv-demo-08': [
-      { days: 1, pesosOff: 0, accountId: 'acc-bbva', concept: 'CHEQUE NOMINATIVO PROVEEDOR 3301' },
-      { days: 4, pesosOff: -12, accountId: 'acc-bbva', concept: 'SPEI LUBRICANTES OCCIDENTE' },
-      { days: 2, pesosOff: -1660, accountId: 'acc-banorte', concept: 'SPEI RFC LOC110708B33' },
-      { days: 11, pesosOff: -3360, accountId: 'acc-bbva', concept: 'TARJETA LUBRICANTES OCCIDENTE' },
+      { days: 1, pesosOff: 0, accountId: 'acc-bbva', concept: 'CHEQUE NOMINATIVO PROVEEDOR 3301', reference: 'CLAVE RASTREO 2026112001' },
+      { days: 4, pesosOff: -12, accountId: 'acc-bbva', concept: 'SPEI LUBRICANTES OCCIDENTE', reference: 'REF 0091442' },
+      { days: 2, pesosOff: -1660, accountId: 'acc-banorte', concept: 'SPEI RFC LOC110708B33', reference: 'AUT 661903' },
+      { days: 11, pesosOff: -3360, accountId: 'acc-bbva', concept: 'TARJETA LUBRICANTES OCCIDENTE', reference: 'CLAVE RASTREO 2026113017' },
     ],
     'inv-demo-09': [
-      { days: 2, pesosOff: 0, accountId: 'acc-bbva', concept: 'SPEI EMPAQUES Y CAJAS DEL SUR' },
-      { days: 4, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA PROVEEDOR REF 1904' },
-      { days: 6, pesosOff: -15, accountId: 'acc-bbva', concept: 'TARJETA EMPAQUES Y CAJAS DEL SUR' },
+      { days: 2, pesosOff: 0, accountId: 'acc-bbva', concept: 'SPEI EMPAQUES Y CAJAS DEL SUR', reference: 'REF 0033184' },
+      { days: 4, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA PROVEEDOR REF 1904', reference: 'AUT 220194' },
+      { days: 6, pesosOff: -15, accountId: 'acc-bbva', concept: 'TARJETA EMPAQUES Y CAJAS DEL SUR', reference: 'CLAVE RASTREO 2026112208' },
     ],
     'inv-demo-10': [
-      { days: 2, pesosOff: 0, accountId: 'acc-banorte', concept: 'SPEI PAPELERA DEL BAJIO' },
-      { days: 8, pesosOff: -140, accountId: 'acc-bbva', concept: 'TARJETA PAPELERA DEL BAJIO' },
+      { days: 2, pesosOff: 0, accountId: 'acc-banorte', concept: 'SPEI PAPELERA DEL BAJIO', reference: 'AUT 778421' },
+      { days: 8, pesosOff: -140, accountId: 'acc-bbva', concept: 'TARJETA PAPELERA DEL BAJIO', reference: 'REF 0015602' },
     ],
     'inv-demo-16': [
-      { days: 1, pesosOff: 0, accountId: 'acc-bbva', concept: 'DEPOSITO CLIENTE REF 8821' },
-      { days: 5, pesosOff: -15, accountId: 'acc-banorte', concept: 'DEPOSITO SPEI DISTRIBUCIONES NORTE' },
+      { days: 1, pesosOff: 0, accountId: 'acc-bbva', concept: 'DEPOSITO CLIENTE REF 8821', reference: 'CLAVE RASTREO 2026111409' },
+      { days: 5, pesosOff: -15, accountId: 'acc-banorte', concept: 'DEPOSITO SPEI DISTRIBUCIONES NORTE', reference: 'REF 0088216' },
     ],
     'inv-demo-17': [
-      { days: 2, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA CLIENTE REF 2208' },
+      { days: 2, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA CLIENTE REF 2208', reference: 'AUT 330517' },
     ],
     'inv-demo-18': [
-      { days: 2, pesosOff: 0, accountId: 'acc-bbva', concept: 'DEPOSITO SPEI ABARROTES EL PORTAL' },
-      { days: 1, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA CLIENTE REF 4419' },
-      { days: 4, pesosOff: -15, accountId: 'acc-bbva', concept: 'SPEI ABARROTES EL PORTAL' },
-      { days: 10, pesosOff: -895, accountId: 'acc-banorte', concept: 'TARJETA ABARROTES EL PORTAL' },
+      { days: 2, pesosOff: 0, accountId: 'acc-bbva', concept: 'DEPOSITO SPEI ABARROTES EL PORTAL', reference: 'REF 0044190' },
+      { days: 1, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA CLIENTE REF 4419', reference: 'CLAVE RASTREO 2026111002' },
+      { days: 4, pesosOff: -15, accountId: 'acc-bbva', concept: 'SPEI ABARROTES EL PORTAL', reference: 'AUT 918334' },
+      { days: 10, pesosOff: -895, accountId: 'acc-banorte', concept: 'TARJETA ABARROTES EL PORTAL', reference: 'REF 0027751' },
     ],
   }
   for (const id of Object.keys(alternatives)) {
@@ -730,7 +732,7 @@ function build(): SeedData {
         category: received ? party.category : 'cobros de clientes',
         reconciliation: 'sin_coincidencia',
         suggestionIds: [],
-        reference: `REF-${entry.folio}-ALT-${index + 1}`,
+        reference: row.reference,
         origin: 'seed',
       })
     })
@@ -777,6 +779,9 @@ function assertSeed(data: SeedData) {
     if (!rows[0]?.selectable || rows.some((row) => row.reasons.length === 0)) throw new Error(`${invoice.folio} options unmarked`)
     const accounts = new Set(rows.map((row) => row.movement.accountId))
     if (accounts.size < 2) throw new Error(`${invoice.folio} options share a bank`)
+    if (rows.some((row) => !row.movement.reference || row.movement.reference.includes('ALT') || row.movement.reference.includes(invoice.folio))) {
+      throw new Error(`${invoice.folio} reference`)
+    }
     return rows.length
   })
   if (openWithOptions.length < 6 || !optionCounts.some((count) => count >= 4)) throw new Error('Not enough invoices with several movements')

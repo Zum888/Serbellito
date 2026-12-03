@@ -177,7 +177,8 @@ function loadState(): AppState {
       parsed.version !== 2 ||
       parsed.invoices?.length !== SEED.invoices.length ||
       !Array.isArray(parsed.movements) ||
-      parsed.movements.length !== SEED.movements.length
+      parsed.movements.length !== SEED.movements.length ||
+      parsed.movements.some((movement) => String(movement.reference ?? '').includes('-ALT-'))
     ) {
       return freshState()
     }
