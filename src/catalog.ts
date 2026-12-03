@@ -288,3 +288,17 @@ export function usoLabel(code: string): string {
 export function formaLabel(code: string): string {
   return FORMA_PAGO[code] ? `${code} ${FORMA_PAGO[code]}` : code
 }
+
+const FORMA_CORTA: Record<string, string> = {
+  '01': 'Efectivo',
+  '02': 'Cheque',
+  '03': 'Transf.',
+  '04': 'T. créd.',
+  '28': 'T. déb.',
+  '99': 'Por def.',
+}
+
+export function formaCorta(code: string): string {
+  const word = FORMA_CORTA[code]
+  return word ? `${code} ${word}` : formaLabel(code)
+}

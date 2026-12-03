@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { accountLabel, formaLabel, partyByName, usoLabel } from '../catalog'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { accountLabel, formaCorta, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
   attentionItems,
   filterInvoices,
@@ -14,7 +15,7 @@ import { formatDate, money } from '../format'
 import { EMPTY_INVOICE_FILTERS, useStore } from '../store'
 import { complementoPdf, invoicePdf } from '../pdf'
 import type { FlowStep } from '../domain'
-import type { Movement } from '../types'
+import type { Invoice, Movement, PartyNickname, PartyProfile } from '../types'
 import { MxDate } from './fields'
 import { PartyLines } from './party'
 
@@ -22,6 +23,80 @@ const STEP_LABEL: Record<FlowStep['key'], string> = {
   factura: 'Factura',
   pago: 'Pago bancario',
   complemento: 'Complemento',
+}
+
+function listName(invoice: Invoice, nicknames: PartyNickname[], profiles: PartyProfile[]): { text: string; title: string } {
+  const profile = profiles.find((item) => item.rfc === invoice.rfc)
+  const party = partyByRfc(invoice.rfc) ?? partyByName(invoice.name)
+  const razon = profile?.razonSocial.trim() || party?.razonSocial || invoice.name
+  const apodo = nicknames.find((item) => item.rfc === invoice.rfc)?.apodo.trim() ?? ''
+  if (apodo) return { text: apodo, title: `${apodo} · ${razon}` }
+  return { text: razon, title: razon }
+}
+
+function RowMenu({
+  folio,
+  open,
+  flow,
+  fresh,
+  onToggle,
+}: {
+  folio: string
+  open: boolean
+  flow: { complete: boolean; steps: FlowStep[] }
+  fresh: boolean
+  onToggle: () => void
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const [box, setBox] = useState<{ top: number; left: number } | null>(null)
+
+  useLayoutEffect(() => {
+    if (!open || !buttonRef.current) return
+    const rect = buttonRef.current.getBoundingClientRect()
+    const width = 220
+    const height = flow.complete ? 168 : 140
+    let top = rect.bottom + 6
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6)
+    let left = rect.right - width
+    if (left < 8) left = 8
+    setBox({ top, left })
+  }, [open, flow.complete])
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="row-menu"
+        data-row-menu
+        aria-label={`Estado de ${folio}`}
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggle()
+        }}
+      >
+        ⋯
+      </button>
+      {open &&
+        box &&
+        createPortal(
+          <div className="row-menu-pop" data-row-menu role="group" aria-label="Estado de la factura" style={{ top: box.top, left: box.left }}>
+            {flow.complete && <p className="complete">Completo</p>}
+            {flow.steps.map((step) => (
+              <p key={step.key}>
+                <span className={`status-mark${step.done ? ' on' : ''}${fresh && step.done ? ' fresh' : ''}`} />
+                <span>
+                  {STEP_LABEL[step.key]}
+                  <span className="muted"> · {step.text}</span>
+                </span>
+              </p>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
 }
 
 function StatusDot({ done, fresh, label, detail }: { done: boolean; fresh: boolean; label: string; detail: string }) {
@@ -47,6 +122,29 @@ export function Facturas() {
   const guided = state.guided
   const freshIds = new Set(guided?.phase === 'running' ? guided.order.slice(Math.max(0, guided.step - 8), guided.step) : [])
   const [looseOpen, setLooseOpen] = useState(false)
+  const [menuId, setMenuId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!menuId) return
+    function close(event: MouseEvent) {
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-row-menu]')) return
+      setMenuId(null)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMenuId(null)
+    }
+    function onScroll() {
+      setMenuId(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [menuId])
   useEffect(() => {
     if (state.guided?.phase === 'done') setLooseOpen(true)
   }, [state.guided?.phase])
@@ -192,22 +290,37 @@ export function Facturas() {
       ) : (
         <div className="table-wrap">
           <table className="invoice-table">
+            <colgroup>
+              <col className="col-folio" />
+              <col className="col-name" />
+              <col className="col-rfc" />
+              <col className="col-uso" />
+              <col className="col-date" />
+              <col className="col-forma" />
+              <col className="col-metodo" />
+              <col className="col-money" />
+              <col className="col-menu" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Folio</th>
-                <th>Uso CFDI</th>
-                <th>Forma de pago</th>
+                <th>Razón social o apodo</th>
+                <th>RFC</th>
+                <th title="Uso de CFDI">Uso</th>
+                <th>Fecha</th>
+                <th title="Forma de pago">Forma</th>
                 <th>Método</th>
-                <th>Total</th>
-                <th className="status-col">Factura</th>
-                <th className="status-col">Pago bancario</th>
-                <th className="status-col">Complemento</th>
+                <th className="num">Monto</th>
+                <th className="col-menu">
+                  <span className="clip-label">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((invoice) => {
                 const flow = visibleFlow(invoice, state.applications, guided)
                 const fresh = freshIds.has(invoice.id)
+                const party = listName(invoice, state.nicknames, state.partyProfiles)
                 return (
                   <tr
                     key={invoice.id}
@@ -217,17 +330,27 @@ export function Facturas() {
                   >
                     <td>
                       <strong>{invoice.folio}</strong>
-                      {flow.complete && <div className="complete">Completo</div>}
                     </td>
-                    <td>{usoLabel(invoice.usoCfdi)}</td>
-                    <td>{formaLabel(invoice.formaPago)}</td>
+                    <td className="col-name" title={party.title}>
+                      <span className="cell-clip">{party.text}</span>
+                    </td>
+                    <td className="col-rfc" title={invoice.rfc}>
+                      {invoice.rfc}
+                    </td>
+                    <td title={usoLabel(invoice.usoCfdi)}>{invoice.usoCfdi}</td>
+                    <td>{formatDate(invoice.issueDate)}</td>
+                    <td title={formaLabel(invoice.formaPago)}>{formaCorta(invoice.formaPago)}</td>
                     <td>{invoice.metodo}</td>
                     <td className="num">{money(invoice.total)}</td>
-                    {flow.steps.map((step) => (
-                      <td key={step.key} className="status-col">
-                        <StatusDot done={step.done} fresh={fresh && step.done} label={STEP_LABEL[step.key]} detail={step.text} />
-                      </td>
-                    ))}
+                    <td className="col-menu">
+                      <RowMenu
+                        folio={invoice.folio}
+                        open={menuId === invoice.id}
+                        flow={flow}
+                        fresh={fresh}
+                        onToggle={() => setMenuId((current) => (current === invoice.id ? null : invoice.id))}
+                      />
+                    </td>
                   </tr>
                 )
               })}
