@@ -295,6 +295,21 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
   background: #f3f1ee;
   font-size: 13px;
 }
+.sat-strips { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+.sat-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 12px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #faf9f8;
+}
+.sat-strip p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; min-width: 0; }
+.sat-strip span { color: var(--muted); font-size: 14px; font-weight: 500; }
+.sat-strip .sat-amt { color: var(--text); font-weight: 650; }
 .sat-rule { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
 .sat-bank h2 { font-size: 18px; margin: 0 0 4px; }
 .sat-sub { color: var(--muted); margin: 0 0 14px; }

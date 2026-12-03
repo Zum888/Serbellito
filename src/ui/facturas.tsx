@@ -14,8 +14,8 @@ import {
   visibleFlow,
 } from '../domain'
 import { formatDate, money } from '../format'
-import { EMPTY_BANK_FILTERS, EMPTY_INVOICE_FILTERS, useStore } from '../store'
-import { invoicePdf, invoiceXml } from '../pdf'
+import { EMPTY_INVOICE_FILTERS, useStore } from '../store'
+import { complementoPdf, invoicePdf, invoiceXml } from '../pdf'
 import type { FlowStep } from '../domain'
 import type { Invoice, Movement, PartyNickname, PartyProfile } from '../types'
 import { MxDate } from './fields'
@@ -337,6 +337,11 @@ function movementKind(concept: string): string {
   return 'Transferencia'
 }
 
+function shortUuid(uuid: string): string {
+  const compact = uuid.replace(/-/g, '')
+  return `${compact.slice(0, 4)}…${compact.slice(-4)}`
+}
+
 function accountLine(accountId: string, concept: string): string {
   const account = ACCOUNTS.find((item) => item.id === accountId)
   const last4 = (account?.mask ?? '').replace(/\D/g, '').slice(-4)
@@ -346,7 +351,7 @@ function accountLine(accountId: string, concept: string): string {
 }
 
 function InvoiceDetail({ id }: { id: string }) {
-  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, setBankFilters } = useStore()
+  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile } = useStore()
   const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
@@ -378,6 +383,10 @@ function InvoiceDetail({ id }: { id: string }) {
     .filter((entry): entry is { item: (typeof state.applications)[number]; movement: NonNullable<(typeof entry)['movement']> } => Boolean(entry.movement))
   const printed = invoicePdf(invoice)
   const xml = invoiceXml(invoice)
+  const docs = state.complementos
+    .filter((item) => item.invoiceId === invoice.id)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.folio.localeCompare(b.folio, 'es-MX'))
+  const hasComplement = docs.length > 0
   const uso = usoLabel(invoice.usoCfdi).replace(`${invoice.usoCfdi} `, '')
   const pill = invoice.vigencia === 'cancelado' ? 'Cancelada' : status === 'pagada' ? 'Conciliada' : 'Vigente'
   const take = selected ? Math.min(movementRemaining(selected.movement, state.applications), pending) : 0
@@ -509,17 +518,44 @@ function InvoiceDetail({ id }: { id: string }) {
           </dd>
         </div>
       </dl>
-      <hr className="sat-rule" />
+      {hasComplement && (
+        <div className="sat-strips">
+          {docs.map((doc) => (
+            <div key={doc.id} className="sat-strip">
+              <p>
+                <strong>{doc.folio}</strong>
+                <span>{formatDate(doc.fecha)}</span>
+                <span>UUID {shortUuid(doc.uuid)}</span>
+                <span className="sat-amt">{money(doc.amount)} MXN</span>
+              </p>
+              <button type="button" className="sat-tool" onClick={() => openPdf(complementoPdf(invoice, doc), `Complemento ${doc.folio}`)}>
+                Vista previa
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {(hasComplement ? applied.length > 0 : true) && <hr className="sat-rule" />}
+      {(hasComplement ? applied.length > 0 : true) && (
       <section className="sat-bank">
-        <h2>Posibles movimientos bancarios</h2>
-        {candidates.length > 0 ? (
-          <p className="sat-sub">
-            Encontramos {candidates.length} {candidates.length === 1 ? 'movimiento que puede coincidir' : 'movimientos que pueden coincidir'} con esta factura.
-          </p>
-        ) : applied.length === 0 ? (
-          <p className="sat-sub">No encontramos movimientos.</p>
+        {hasComplement ? (
+          <>
+            <h2>Movimientos conciliados</h2>
+            <p className="sat-sub">Quedaron conciliados automáticamente con el complemento.</p>
+          </>
         ) : (
-          <p className="sat-sub">Esta factura ya tiene pagos del banco.</p>
+          <>
+            <h2>Posibles movimientos bancarios</h2>
+            {candidates.length > 0 ? (
+              <p className="sat-sub">
+                Encontramos {candidates.length} {candidates.length === 1 ? 'movimiento que puede coincidir' : 'movimientos que pueden coincidir'} con esta factura.
+              </p>
+            ) : applied.length === 0 ? (
+              <p className="sat-sub">Aún no llega este pago al banco.</p>
+            ) : (
+              <p className="sat-sub">Esta factura ya tiene pagos del banco.</p>
+            )}
+          </>
         )}
         {applied.length > 0 && (
           <ul className="sat-moves">
@@ -540,7 +576,7 @@ function InvoiceDetail({ id }: { id: string }) {
                   </div>
                   <div className="sat-tags">
                     <span>{movementKind(entry.movement.concept)}</span>
-                    <span>Aplicado</span>
+                    {hasComplement && <span className="why">Conciliado automáticamente</span>}
                     <button type="button" className="sat-undo" onClick={() => undoReconcile(entry.movement.id)}>
                       Deshacer
                     </button>
@@ -550,7 +586,7 @@ function InvoiceDetail({ id }: { id: string }) {
             })}
           </ul>
         )}
-        {candidates.length > 0 && (
+        {!hasComplement && candidates.length > 0 && (
           <ul className="sat-moves">
             {candidates.map((candidate) => {
               const full = `${candidate.movement.concept}${candidate.movement.reference ? ` · ${candidate.movement.reference}` : ''}`
@@ -593,21 +629,13 @@ function InvoiceDetail({ id }: { id: string }) {
             })}
           </ul>
         )}
-        {selected && pending > 0 && (
+        {!hasComplement && selected && pending > 0 && (
           <button type="button" className="btn sat-go" onClick={() => confirmReconcile(selected.movement.id, [invoice.id])}>
             {actionLabel}
           </button>
         )}
-        {candidates.length === 0 && applied.length === 0 && (
-          <button
-            type="button"
-            className="btn sat-go"
-            onClick={() => setBankFilters({ ...EMPTY_BANK_FILTERS, query: invoice.rfc })}
-          >
-            Buscar en el banco
-          </button>
-        )}
       </section>
+      )}
     </div>
   )
 }

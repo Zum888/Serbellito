@@ -283,6 +283,53 @@ function build(): SeedData {
       formaPago: metodo === 'PUE' ? PUE_FORMAS[i % PUE_FORMAS.length] : '99',
     }))
     if (canceled) continue
+    if (i === 4) {
+      if (entry.total !== cents(8000)) throw new Error('RG-1004 total changed')
+      const dates = [3, 10, 18].map((days) => addDays(entry.issueDate, days))
+      const parts = [cents(3000), cents(2000), cents(3000)]
+      parts.forEach((amount, index) => {
+        const movement: Movement = {
+          id: `mov-rgen-4-${index + 1}`,
+          date: dates[index],
+          concept: `SPEI COMBUSTIBLES DEL VALLE PAGO ${index + 1}`,
+          accountId: index === 1 ? 'acc-banorte' : 'acc-bbva',
+          cargo: amount,
+          abono: 0,
+          category: supplier.category,
+          reconciliation: 'confirmada',
+          suggestionIds: [entry.id],
+          reference: `REF-R-1004-${index + 1}`,
+          origin: 'seed',
+        }
+        movements.push(movement)
+        applications.push({
+          id: `app-${movement.id}`,
+          movementId: movement.id,
+          invoiceId: entry.id,
+          amount,
+          complemento: 'recibido',
+        })
+      })
+      complementos.push(
+        {
+          id: 'comp-rgen-4-a',
+          invoiceId: entry.id,
+          folio: 'CP-1004',
+          uuid: nextUuid(),
+          fecha: dates[1],
+          amount: cents(5000),
+        },
+        {
+          id: 'comp-rgen-4-b',
+          invoiceId: entry.id,
+          folio: 'CP-1005',
+          uuid: nextUuid(),
+          fecha: dates[2],
+          amount: cents(3000),
+        },
+      )
+      continue
+    }
     linkPaid(entry, {
       id: `mov-rgen-${i}`,
       date: addDays(entry.issueDate, 6),
