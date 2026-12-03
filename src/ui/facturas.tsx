@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
 import { accountLabel, formaCorta, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
   attentionItems,
@@ -34,71 +33,6 @@ function listName(invoice: Invoice, nicknames: PartyNickname[], profiles: PartyP
   return { text: razon, title: razon }
 }
 
-function RowMenu({
-  folio,
-  open,
-  flow,
-  fresh,
-  onToggle,
-}: {
-  folio: string
-  open: boolean
-  flow: { complete: boolean; steps: FlowStep[] }
-  fresh: boolean
-  onToggle: () => void
-}) {
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const [box, setBox] = useState<{ top: number; left: number } | null>(null)
-
-  useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return
-    const rect = buttonRef.current.getBoundingClientRect()
-    const width = 220
-    const height = flow.complete ? 168 : 140
-    let top = rect.bottom + 6
-    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6)
-    let left = rect.right - width
-    if (left < 8) left = 8
-    setBox({ top, left })
-  }, [open, flow.complete])
-
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="row-menu"
-        data-row-menu
-        aria-label={`Estado de ${folio}`}
-        aria-expanded={open}
-        onClick={(event) => {
-          event.stopPropagation()
-          onToggle()
-        }}
-      >
-        ⋯
-      </button>
-      {open &&
-        box &&
-        createPortal(
-          <div className="row-menu-pop" data-row-menu role="group" aria-label="Estado de la factura" style={{ top: box.top, left: box.left }}>
-            {flow.complete && <p className="complete">Completo</p>}
-            {flow.steps.map((step) => (
-              <p key={step.key}>
-                <span className={`status-mark${step.done ? ' on' : ''}${fresh && step.done ? ' fresh' : ''}`} />
-                <span>
-                  {STEP_LABEL[step.key]}
-                  <span className="muted"> · {step.text}</span>
-                </span>
-              </p>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </>
-  )
-}
-
 function StatusDot({ done, fresh, label, detail }: { done: boolean; fresh: boolean; label: string; detail: string }) {
   const [open, setOpen] = useState(false)
   return (
@@ -122,29 +56,6 @@ export function Facturas() {
   const guided = state.guided
   const freshIds = new Set(guided?.phase === 'running' ? guided.order.slice(Math.max(0, guided.step - 8), guided.step) : [])
   const [looseOpen, setLooseOpen] = useState(false)
-  const [menuId, setMenuId] = useState<string | null>(null)
-  useEffect(() => {
-    if (!menuId) return
-    function close(event: MouseEvent) {
-      const target = event.target
-      if (target instanceof Element && target.closest('[data-row-menu]')) return
-      setMenuId(null)
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuId(null)
-    }
-    function onScroll() {
-      setMenuId(null)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', onScroll, true)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', onScroll, true)
-    }
-  }, [menuId])
   useEffect(() => {
     if (state.guided?.phase === 'done') setLooseOpen(true)
   }, [state.guided?.phase])
@@ -312,7 +223,7 @@ export function Facturas() {
                 <th>Método</th>
                 <th className="num">Monto</th>
                 <th className="col-menu">
-                  <span className="clip-label">Acciones</span>
+                  <span className="clip-label">Estado</span>
                 </th>
               </tr>
             </thead>
@@ -343,13 +254,17 @@ export function Facturas() {
                     <td>{invoice.metodo}</td>
                     <td className="num">{money(invoice.total)}</td>
                     <td className="col-menu">
-                      <RowMenu
-                        folio={invoice.folio}
-                        open={menuId === invoice.id}
-                        flow={flow}
-                        fresh={fresh}
-                        onToggle={() => setMenuId((current) => (current === invoice.id ? null : invoice.id))}
-                      />
+                      <div className="status-row">
+                        {flow.steps.map((step) => (
+                          <StatusDot
+                            key={step.key}
+                            done={step.done}
+                            fresh={fresh && step.done}
+                            label={STEP_LABEL[step.key]}
+                            detail={step.text}
+                          />
+                        ))}
+                      </div>
                     </td>
                   </tr>
                 )

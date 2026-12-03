@@ -375,7 +375,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .invoice-table col.col-forma { width: 88px; }
 .invoice-table col.col-metodo { width: 64px; }
 .invoice-table col.col-money { width: 80px; }
-.invoice-table col.col-menu { width: 40px; }
+.invoice-table col.col-menu { width: 108px; }
 .invoice-table .col-rfc {
   color: var(--muted);
   font-size: 12.5px;
@@ -403,40 +403,18 @@ button:disabled { opacity: 0.45; cursor: default; }
   white-space: nowrap;
   border: 0;
 }
-.row-menu {
-  width: 32px;
-  height: 32px;
-  margin-left: auto;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 18px;
-  line-height: 1;
+.invoice-table td.col-menu {
+  white-space: normal;
+  overflow: visible;
+  padding-left: 4px;
+  padding-right: 4px;
 }
-.row-menu:hover,
-.row-menu[aria-expanded='true'] { background: #f4f2ef; color: var(--text); }
-.row-menu-pop {
-  position: fixed;
-  z-index: 40;
-  width: 220px;
-  padding: 6px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(44, 42, 39, 0.08);
-}
-.row-menu-pop p {
+.invoice-table .status-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 6px 8px;
-  font-size: 13px;
-  white-space: nowrap;
+  justify-content: flex-end;
+  align-items: flex-start;
 }
-.row-menu-pop .status-mark { flex: none; }
-.row-menu-pop .status-mark.on { background: var(--green); border-color: var(--green); }
-.row-menu-pop .status-mark.fresh { animation: fill-dot 320ms ease; }
-.invoice-table .col-menu { text-align: right; padding-right: 4px; }
+.invoice-table .status-row .status-hit { margin: 0; }
 tr.fresh { background: #f7f6f4; }
 .status-hit {
   position: relative;
