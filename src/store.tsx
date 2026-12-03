@@ -163,7 +163,7 @@ function freshState(): AppState {
     reconcileId: null,
     attentionExpanded: false,
     bankFilters: EMPTY_BANK_FILTERS,
-    invoiceTab: 'recibidas',
+    invoiceTab: 'todas',
     invoiceFilters: EMPTY_INVOICE_FILTERS,
   }
 }
@@ -173,7 +173,15 @@ function loadState(): AppState {
     const raw = localStorage.getItem(KEY)
     if (!raw) return freshState()
     const parsed = JSON.parse(raw) as AppState
-    if (parsed.version !== 2 || parsed.invoices?.length !== SEED.invoices.length || !Array.isArray(parsed.movements)) return freshState()
+    if (
+      parsed.version !== 2 ||
+      parsed.invoices?.length !== SEED.invoices.length ||
+      !Array.isArray(parsed.movements) ||
+      parsed.movements.length !== SEED.movements.length
+    ) {
+      return freshState()
+    }
+    if (parsed.invoiceTab !== 'todas' && parsed.invoiceTab !== 'recibidas' && parsed.invoiceTab !== 'emitidas') parsed.invoiceTab = 'todas'
     parsed.invoiceFilters = { ...EMPTY_INVOICE_FILTERS, ...(parsed.invoiceFilters ?? {}) }
     if (parsed.invoices.some((invoice) => !invoice.usoCfdi || !invoice.formaPago)) return freshState()
     if (!Array.isArray(parsed.categoryRules)) parsed.categoryRules = EXAMPLE_RULES

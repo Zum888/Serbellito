@@ -72,10 +72,10 @@ function usoLine(code: string): string {
   return `${code} · ${label.slice(code.length).trim()}`
 }
 
-function bankMark(linked: boolean, suggested: boolean): 'green' | 'amber' | 'red' {
+function bankMark(linked: boolean, suggested: boolean): 'green' | 'amber' | 'dash' {
   if (linked) return 'green'
   if (suggested) return 'amber'
-  return 'red'
+  return 'dash'
 }
 
 export function Facturas() {
@@ -138,6 +138,9 @@ export function Facturas() {
         </div>
       )}
       <div className="tabs">
+        <button type="button" className={state.invoiceTab === 'todas' ? 'on' : ''} onClick={() => setInvoiceTab('todas')}>
+          Todas
+        </button>
         <button type="button" className={state.invoiceTab === 'recibidas' ? 'on' : ''} onClick={() => setInvoiceTab('recibidas')}>
           Recibidas
         </button>
@@ -209,7 +212,7 @@ export function Facturas() {
                 </select>
               </label>
               <label className="field">
-                <span>{state.invoiceTab === 'recibidas' ? 'Proveedor' : 'Cliente'}</span>
+                <span>{state.invoiceTab === 'recibidas' ? 'Proveedor' : state.invoiceTab === 'emitidas' ? 'Cliente' : 'Proveedor o cliente'}</span>
                 <select value={filters.party} onChange={(event) => setInvoiceFilters({ ...filters, party: event.target.value })}>
                   <option value="todas">Todos</option>
                   {parties.map((party) => {
@@ -285,7 +288,8 @@ export function Facturas() {
                 const suggested = state.movements.some(
                   (item) => item.reconciliation === 'por_revisar' && item.suggestionIds.includes(invoice.id),
                 )
-                const complement = invoice.metodo === 'PUE' || invoice.complemento === 'no_aplica' ? 'dash' : invoice.complemento === 'recibido' ? 'green' : 'ring'
+                const bank = bankMark(linked, suggested)
+                const complement = invoice.complemento === 'recibido' ? 'green' : 'dash'
                 const uso = usoLine(invoice.usoCfdi)
                 return (
                   <tr
@@ -318,7 +322,7 @@ export function Facturas() {
                     </td>
                     <td className="num">{money(invoice.total)} MXN</td>
                     <td className="col-mark">
-                      <i className={`mark ${bankMark(linked, suggested)}`} aria-hidden="true" />
+                      {bank === 'dash' ? <span className="dash">—</span> : <i className={`mark ${bank}`} aria-hidden="true" />}
                     </td>
                     <td className="col-mark">
                       {complement === 'dash' ? <span className="dash">—</span> : <i className={`mark ${complement}`} aria-hidden="true" />}

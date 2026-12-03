@@ -578,13 +578,13 @@ export function filterInvoices(
     from: string
     to: string
   },
-  tab: 'recibidas' | 'emitidas',
+  tab: 'todas' | 'recibidas' | 'emitidas',
 ): Invoice[] {
-  const direction = tab === 'recibidas' ? 'recibida' : 'emitida'
+  const direction = tab === 'recibidas' ? 'recibida' : tab === 'emitidas' ? 'emitida' : null
   const query = norm(filters.query)
   const digits = filters.query.replace(/\D/g, '')
   return invoices
-    .filter((invoice) => invoice.direction === direction)
+    .filter((invoice) => !direction || invoice.direction === direction)
     .filter((invoice) => {
       if (filters.party !== 'todas' && invoice.name !== filters.party) return false
       if (filters.vigencia !== 'todas' && invoice.vigencia !== filters.vigencia) return false
@@ -603,9 +603,9 @@ export function filterInvoices(
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || a.folio.localeCompare(b.folio, 'es-MX'))
 }
 
-export function partiesFor(invoices: Invoice[], tab: 'recibidas' | 'emitidas'): string[] {
-  const direction = tab === 'recibidas' ? 'recibida' : 'emitida'
-  return [...new Set(invoices.filter((invoice) => invoice.direction === direction).map((invoice) => invoice.name))].sort((a, b) =>
+export function partiesFor(invoices: Invoice[], tab: 'todas' | 'recibidas' | 'emitidas'): string[] {
+  const direction = tab === 'recibidas' ? 'recibida' : tab === 'emitidas' ? 'emitida' : null
+  return [...new Set(invoices.filter((invoice) => !direction || invoice.direction === direction).map((invoice) => invoice.name))].sort((a, b) =>
     a.localeCompare(b, 'es-MX'),
   )
 }

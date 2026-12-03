@@ -3,6 +3,7 @@ import {
   attentionItems,
   findParty,
   guidedOrder,
+  invoiceCandidates,
   invoiceFlow,
   invoicesWithoutRelation,
   movementsWithoutRelation,
@@ -675,6 +676,66 @@ function build(): SeedData {
     })
   })
 
+  const alternatives: Record<string, Array<{ days: number; pesosOff: number; accountId: 'acc-bbva' | 'acc-banorte'; concept: string }>> = {
+    'inv-demo-07': [
+      { days: 1, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA PROVEEDOR REF 7721' },
+      { days: 6, pesosOff: -15, accountId: 'acc-bbva', concept: 'SPEI COMERCIALIZADORA ALTOS' },
+      { days: 5, pesosOff: -1175, accountId: 'acc-banorte', concept: 'PAGO RFC CAL990101A11' },
+      { days: 14, pesosOff: -1475, accountId: 'acc-bbva', concept: 'TARJETA COMERCIALIZADORA ALTOS' },
+    ],
+    'inv-demo-08': [
+      { days: 1, pesosOff: 0, accountId: 'acc-bbva', concept: 'CHEQUE NOMINATIVO PROVEEDOR 3301' },
+      { days: 4, pesosOff: -12, accountId: 'acc-bbva', concept: 'SPEI LUBRICANTES OCCIDENTE' },
+      { days: 2, pesosOff: -1660, accountId: 'acc-banorte', concept: 'SPEI RFC LOC110708B33' },
+      { days: 11, pesosOff: -3360, accountId: 'acc-bbva', concept: 'TARJETA LUBRICANTES OCCIDENTE' },
+    ],
+    'inv-demo-09': [
+      { days: 2, pesosOff: 0, accountId: 'acc-bbva', concept: 'SPEI EMPAQUES Y CAJAS DEL SUR' },
+      { days: 4, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA PROVEEDOR REF 1904' },
+      { days: 6, pesosOff: -15, accountId: 'acc-bbva', concept: 'TARJETA EMPAQUES Y CAJAS DEL SUR' },
+    ],
+    'inv-demo-10': [
+      { days: 2, pesosOff: 0, accountId: 'acc-banorte', concept: 'SPEI PAPELERA DEL BAJIO' },
+      { days: 8, pesosOff: -140, accountId: 'acc-bbva', concept: 'TARJETA PAPELERA DEL BAJIO' },
+    ],
+    'inv-demo-16': [
+      { days: 1, pesosOff: 0, accountId: 'acc-bbva', concept: 'DEPOSITO CLIENTE REF 8821' },
+      { days: 5, pesosOff: -15, accountId: 'acc-banorte', concept: 'DEPOSITO SPEI DISTRIBUCIONES NORTE' },
+    ],
+    'inv-demo-17': [
+      { days: 2, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA CLIENTE REF 2208' },
+    ],
+    'inv-demo-18': [
+      { days: 2, pesosOff: 0, accountId: 'acc-bbva', concept: 'DEPOSITO SPEI ABARROTES EL PORTAL' },
+      { days: 1, pesosOff: 0, accountId: 'acc-banorte', concept: 'TRANSFERENCIA CLIENTE REF 4419' },
+      { days: 4, pesosOff: -15, accountId: 'acc-bbva', concept: 'SPEI ABARROTES EL PORTAL' },
+      { days: 10, pesosOff: -895, accountId: 'acc-banorte', concept: 'TARJETA ABARROTES EL PORTAL' },
+    ],
+  }
+  for (const id of Object.keys(alternatives)) {
+    const entry = invoices.find((item) => item.id === id)
+    const party = entry && [...SUPPLIERS, ...CUSTOMERS].find((item) => item.name === entry.name)
+    const rows = alternatives[id]
+    if (!entry || !party || !rows?.length) throw new Error(`Candidates for ${id}`)
+    const received = entry.direction === 'recibida'
+    rows.forEach((row, index) => {
+      const pesos = entry.total / 100 + row.pesosOff
+      movements.push({
+        id: `mov-demo-${id}-alt-${index + 1}`,
+        date: addDays(entry.issueDate, row.days),
+        concept: row.concept,
+        accountId: row.accountId,
+        cargo: received ? cents(pesos) : 0,
+        abono: received ? 0 : cents(pesos),
+        category: received ? party.category : 'cobros de clientes',
+        reconciliation: 'sin_coincidencia',
+        suggestionIds: [],
+        reference: `REF-${entry.folio}-ALT-${index + 1}`,
+        origin: 'seed',
+      })
+    })
+  }
+
   return { invoices, movements, applications, complementos }
 }
 
@@ -708,6 +769,17 @@ function assertSeed(data: SeedData) {
   expectStatus('inv-demo-16', 'por_confirmar')
   expectStatus('inv-demo-18', 'sin_vincular')
   expectStatus('inv-demo-19', 'sin_complemento')
+  const openWithOptions = ['inv-demo-07', 'inv-demo-08', 'inv-demo-09', 'inv-demo-10', 'inv-demo-16', 'inv-demo-17', 'inv-demo-18']
+  const optionCounts = openWithOptions.map((id) => {
+    const invoice = data.invoices.find((item) => item.id === id)!
+    const rows = invoiceCandidates(invoice, data.movements, data.invoices, data.applications)
+    if (rows.length < 2 || rows.length > 5) throw new Error(`${invoice.folio} options ${rows.length}`)
+    if (!rows[0]?.selectable || rows.some((row) => row.reasons.length === 0)) throw new Error(`${invoice.folio} options unmarked`)
+    const accounts = new Set(rows.map((row) => row.movement.accountId))
+    if (accounts.size < 2) throw new Error(`${invoice.folio} options share a bank`)
+    return rows.length
+  })
+  if (openWithOptions.length < 6 || !optionCounts.some((count) => count >= 4)) throw new Error('Not enough invoices with several movements')
   const withStrips = ['inv-demo-04', 'inv-demo-05', 'inv-demo-06', 'inv-demo-14', 'inv-demo-15']
   for (const id of withStrips) {
     const docs = data.complementos.filter((item) => item.invoiceId === id)

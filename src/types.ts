@@ -103,7 +103,7 @@ export type BankFilters = {
   to: string
 }
 
-export type InvoiceTab = 'recibidas' | 'emitidas'
+export type InvoiceTab = 'todas' | 'recibidas' | 'emitidas'
 
 export type InvoiceFilters = {
   query: string
