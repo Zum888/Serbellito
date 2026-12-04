@@ -478,7 +478,7 @@ function Menu(props: {
   )
 }
 
-function Glyph({ icon }: { icon: CategoryIcon }) {
+export function Glyph({ icon }: { icon: CategoryIcon }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       {GLYPH[icon]}
