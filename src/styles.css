@@ -254,10 +254,11 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .chart-svg text { fill: #b7aea4; stroke: none; font-size: 11px; font-family: var(--sans); }
 .donut-row, .split-row { display: flex; align-items: center; gap: 22px; min-height: 0; flex: 1; }
 .donut { position: relative; width: 148px; flex: none; }
+.donut.sum { width: 170px; }
 .donut-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .donut-label strong { font-family: var(--serif); font-size: 28px; font-weight: 560; line-height: 1; letter-spacing: -0.03em; }
 .donut.percent .donut-label strong { font-size: 32px; }
-.donut.sum .donut-label strong { font-size: 22px; }
+.donut.sum .donut-label strong { font-size: 16px; }
 .donut-label span { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .donut-track, .donut-value { fill: none; stroke-width: 16; stroke-linecap: round; }
 .donut-track { stroke: #f1eeea; }

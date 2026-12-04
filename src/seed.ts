@@ -825,9 +825,110 @@ function build(): SeedData {
     })
   })
 
+  balanceYear()
+
   for (const entry of invoices) entry.categoryId = demoInvoiceCategory(entry)
 
   return { invoices, movements, applications, complementos }
+
+  function balanceYear() {
+    const counted = (movement: Movement) => movement.reconciliation !== 'no_requiere' && movement.category !== 'traspasos entre cuentas propias'
+    const keys = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}`)
+    const expense = new Map(keys.map((key) => [key, 0]))
+    const income = new Map(keys.map((key) => [key, 0]))
+    for (const movement of movements) {
+      if (!counted(movement)) continue
+      const key = movement.date.slice(0, 7)
+      if (movement.cargo) expense.set(key, (expense.get(key) ?? 0) + movement.cargo)
+      if (movement.abono) income.set(key, (income.get(key) ?? 0) + movement.abono)
+    }
+    const november = expense.get('2026-11') ?? 0
+    const expenseTarget = keys.map((_, index) => {
+      if (index === 10) return november
+      if (index === 11) return Math.round(november * 0.96)
+      return Math.round(november / 1.06 ** (10 - index))
+    })
+    const incomeTarget = expenseTarget.map((value) => Math.round(value * 1.08))
+    const sellers = [
+      'Harinera de Atemajac',
+      'Combustibles del Valle',
+      'Fletes del Pacífico',
+      'Refacciones Industriales GDL',
+      'Lubricantes Occidente',
+      'Papelera del Bajío',
+      'Comercializadora Altos',
+      'Empaques y Cajas del Sur',
+    ].map((name) => {
+      const party = SUPPLIERS.find((item) => item.name === name)
+      if (!party) throw new Error(`Missing supplier ${name}`)
+      return party
+    })
+    keys.forEach((key, index) => {
+      const supplier = sellers[index % sellers.length]
+      const customer = CUSTOMERS[index % CUSTOMERS.length]
+      const expenseGap = expenseTarget[index] - (expense.get(key) ?? 0)
+      const incomeGap = incomeTarget[index] - (income.get(key) ?? 0)
+      const month = key.slice(5)
+      if (expenseGap > 0) {
+        const entry = add(invoice({
+          id: `inv-ruta-c-${month}`,
+          direction: 'recibida',
+          folio: `RC-${month}`,
+          uuid: nextUuid(),
+          rfc: supplier.rfc,
+          name: supplier.name,
+          issueDate: `${key}-04`,
+          total: expenseGap,
+          metodo: 'PUE',
+          vigencia: 'vigente',
+          complemento: 'no_aplica',
+          concept: supplier.concept,
+        }))
+        linkPaid(entry, {
+          id: `mov-ruta-c-${month}`,
+          date: `${key}-12`,
+          concept: `SPEI ${supplier.name.toUpperCase()}`,
+          accountId: index % 2 === 0 ? 'acc-bbva' : 'acc-banorte',
+          cargo: expenseGap,
+          abono: 0,
+          category: supplier.category,
+          reconciliation: 'confirmada',
+          suggestionIds: [entry.id],
+          reference: `RUTA-C-${month}`,
+          origin: 'seed',
+        })
+      }
+      if (incomeGap > 0) {
+        const entry = add(invoice({
+          id: `inv-ruta-v-${month}`,
+          direction: 'emitida',
+          folio: `RV-${month}`,
+          uuid: nextUuid(),
+          rfc: customer.rfc,
+          name: customer.name,
+          issueDate: `${key}-06`,
+          total: incomeGap,
+          metodo: 'PUE',
+          vigencia: 'vigente',
+          complemento: 'no_aplica',
+          concept: customer.concept,
+        }))
+        linkPaid(entry, {
+          id: `mov-ruta-v-${month}`,
+          date: `${key}-16`,
+          concept: `DEPOSITO SPEI ${customer.name.toUpperCase()}`,
+          accountId: index % 2 === 0 ? 'acc-banorte' : 'acc-bbva',
+          cargo: 0,
+          abono: incomeGap,
+          category: 'cobros de clientes',
+          reconciliation: 'confirmada',
+          suggestionIds: [entry.id],
+          reference: `RUTA-V-${month}`,
+          origin: 'seed',
+        })
+      }
+    })
+  }
 }
 
 function assertSeed(data: SeedData) {
@@ -835,7 +936,9 @@ function assertSeed(data: SeedData) {
   const issued = data.invoices.filter((item) => item.direction === 'emitida')
   const demos = data.invoices.filter((item) => item.id.startsWith('inv-demo-'))
   if (demos.length !== 20) throw new Error(`Demo invoices ${demos.length}`)
-  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length) {
+  const routeIn = data.invoices.filter((item) => item.id.startsWith('inv-ruta-c-')).length
+  const routeOut = data.invoices.filter((item) => item.id.startsWith('inv-ruta-v-')).length
+  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length + routeIn) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
   const splitIssued = data.invoices.filter((item) => item.id === 'inv-partes-20' || item.id === 'inv-parcial-12')
@@ -844,9 +947,10 @@ function assertSeed(data: SeedData) {
   if (withCategory.length < 20) throw new Error('Invoice categories')
   if (!data.invoices.some((item) => item.categoryId === 'gas-gasolina')) throw new Error('Fuel invoices')
   if (!data.invoices.some((item) => item.categoryId === 'ing-mayoreo')) throw new Error('Wholesale invoices')
-  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length) {
+  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length + routeOut) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
+  assertChartShape(data)
   const partes = data.invoices.find((item) => item.id === 'inv-partes-20')!
   const partesMoves = unreconciledPartyPayments(partes, data.movements, data.applications)
   if (partes.folio !== 'D-521' || partes.total !== cents(20000) || partesMoves.length !== 4 || partesMoves.some((item) => item.abono !== cents(5000))) {
@@ -1041,6 +1145,34 @@ function assertSeed(data: SeedData) {
     throw new Error('Empaques should stay available for manual matching')
   }
   if (looseInvoices.length < 3 || looseMovements.length < 3) throw new Error('The guided demo needs several unmatched rows')
+}
+
+function assertChartShape(data: SeedData) {
+  const counted = (movement: Movement) => movement.reconciliation !== 'no_requiere' && movement.category !== 'traspasos entre cuentas propias'
+  const keys = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}`)
+  const expense = new Map(keys.map((key) => [key, 0]))
+  const income = new Map(keys.map((key) => [key, 0]))
+  for (const movement of data.movements) {
+    if (!counted(movement) || !movement.date.startsWith('2026-')) continue
+    const key = movement.date.slice(0, 7)
+    if (movement.cargo) expense.set(key, (expense.get(key) ?? 0) + movement.cargo)
+    if (movement.abono) income.set(key, (income.get(key) ?? 0) + movement.abono)
+  }
+  const within = (current: number, previous: number) => previous > 0 && (current - previous) / previous >= -0.15 && (current - previous) / previous <= 0.2
+  for (let index = 1; index < keys.length; index += 1) {
+    const prev = keys[index - 1]
+    const key = keys[index]
+    if (!within(expense.get(key) ?? 0, expense.get(prev) ?? 0) || !within(income.get(key) ?? 0, income.get(prev) ?? 0)) {
+      throw new Error(`Mes ${key}: ingresos ${income.get(key)} gastos ${expense.get(key)} · anterior ${income.get(prev)} / ${expense.get(prev)}`)
+    }
+  }
+  let inSum = 0
+  let outSum = 0
+  for (const key of keys.slice(6)) {
+    inSum += income.get(key) ?? 0
+    outSum += expense.get(key) ?? 0
+  }
+  if (inSum < outSum * 0.95 || inSum > outSum * 1.2) throw new Error(`Ingresos ${inSum} frente a gastos ${outSum}`)
 }
 
 export const SEED = build()
