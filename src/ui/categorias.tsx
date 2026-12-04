@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import {
   CATEGORY_ICONS,
   canHaveChild,
   categoryDepth,
+  categoryNode,
   invoiceCount,
   moveTargets,
+  subtreeHeight,
   subtreeIds,
 } from '../categories'
 import { norm } from '../format'
@@ -23,15 +25,31 @@ type Draft = {
 }
 
 type MenuState = { id: string; mode: 'list' | 'move' | 'icon' | 'delete'; up: boolean }
+type DropPlace = 'before' | 'after' | 'inside'
+type DropSpot = { id: string; place: DropPlace }
+
+function canDrop(nodes: CategoryNode[], dragId: string, overId: string, place: DropPlace): boolean {
+  const node = categoryNode(nodes, dragId)
+  const over = categoryNode(nodes, overId)
+  if (!node || !over || dragId === overId || node.side !== over.side) return false
+  if (subtreeIds(nodes, dragId).includes(overId)) return false
+  const parentId = place === 'inside' ? overId : over.parentId
+  if (parentId && subtreeIds(nodes, dragId).includes(parentId)) return false
+  if (parentId && categoryDepth(nodes, parentId) + subtreeHeight(nodes, dragId) > 3) return false
+  return true
+}
 
 export function Categorias() {
-  const { state, addCategoryNode, renameCategoryNode, moveCategoryNode, setCategoryIcon, removeCategoryNode } = useStore()
+  const { state, addCategoryNode, renameCategoryNode, moveCategoryNode, placeCategoryNode, setCategoryIcon, removeCategoryNode } = useStore()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<string[]>(OPEN_AT_START)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [rename, setRename] = useState<{ id: string; name: string } | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [moveTo, setMoveTo] = useState('')
+  const [drag, setDrag] = useState<{ id: string; spot: DropSpot | null } | null>(null)
+  const dragId = useRef<string | null>(null)
+  const spotRef = useRef<DropSpot | null>(null)
   const pageRef = useRef<HTMLDivElement>(null)
   const nodes = state.categoryNodes
   const q = norm(query)
@@ -126,6 +144,67 @@ export function Categorias() {
     setOpen((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
   }
 
+  function beginDrag(id: string, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragId.current = id
+    spotRef.current = null
+    setMenu(null)
+    setDrag({ id, spot: null })
+  }
+
+  function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const id = dragId.current
+    if (!id) return
+    const hit = document.elementFromPoint(event.clientX, event.clientY)
+    const row = hit instanceof Element ? hit.closest<HTMLElement>('[data-cat-id]') : null
+    const overId = row?.dataset.catId
+    if (!row || !overId || overId === id) {
+      spotRef.current = null
+      setDrag({ id, spot: null })
+      return
+    }
+    const rect = row.getBoundingClientRect()
+    const ratio = (event.clientY - rect.top) / Math.max(rect.height, 1)
+    let place: DropPlace = ratio < 0.3 ? 'before' : ratio > 0.7 ? 'after' : 'inside'
+    if (!canDrop(nodes, id, overId, place)) {
+      const fallback: DropPlace = ratio < 0.5 ? 'before' : 'after'
+      place = canDrop(nodes, id, overId, fallback) ? fallback : place
+      if (!canDrop(nodes, id, overId, place)) {
+        spotRef.current = null
+        setDrag({ id, spot: null })
+        return
+      }
+    }
+    const spot = { id: overId, place }
+    spotRef.current = spot
+    setDrag({ id, spot })
+  }
+
+  function endDrag() {
+    const id = dragId.current
+    const spot = spotRef.current
+    dragId.current = null
+    spotRef.current = null
+    setDrag(null)
+    if (!id || !spot) return
+    const target = categoryNode(nodes, spot.id)
+    if (!target || !canDrop(nodes, id, spot.id, spot.place)) return
+    if (spot.place === 'inside') {
+      placeCategoryNode(id, target.id, null)
+      reveal(target.id)
+      return
+    }
+    if (spot.place === 'before') {
+      placeCategoryNode(id, target.parentId, target.id)
+      return
+    }
+    const siblings = nodes.filter((item) => item.parentId === target.parentId && item.side === target.side && item.id !== id)
+    const index = siblings.findIndex((item) => item.id === target.id)
+    placeCategoryNode(id, target.parentId, siblings[index + 1]?.id ?? null)
+  }
+
   const shared = {
     nodes,
     invoices: state.invoices,
@@ -146,12 +225,17 @@ export function Categorias() {
     onRenameKey,
     saveRename,
     moveCategoryNode,
+    placeCategoryNode,
     setCategoryIcon,
     removeCategoryNode,
+    drag,
+    beginDrag,
+    moveDrag,
+    endDrag,
   }
 
   return (
-    <div className="page cats" ref={pageRef}>
+    <div className={`page cats${drag ? ' dragging' : ''}`} ref={pageRef}>
       <header className="page-head cat-head">
         <div>
           <h1>Categorías</h1>
@@ -197,8 +281,13 @@ type ColumnProps = {
   onRenameKey: (event: KeyboardEvent<HTMLInputElement>) => void
   saveRename: () => void
   moveCategoryNode: (id: string, parentId: string | null) => void
+  placeCategoryNode: (id: string, parentId: string | null, beforeId: string | null) => void
   setCategoryIcon: (id: string, icon: CategoryIcon) => void
   removeCategoryNode: (id: string, moveTo: string | null) => void
+  drag: { id: string; spot: DropSpot | null } | null
+  beginDrag: (id: string, event: ReactPointerEvent<HTMLButtonElement>) => void
+  moveDrag: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  endDrag: () => void
 }
 
 function Column(props: ColumnProps) {
@@ -241,6 +330,7 @@ function Branch(props: ColumnProps & { node: CategoryNode }) {
   const renaming = props.rename?.id === node.id
   const menuOpen = props.menu?.id === node.id
   const depth = categoryDepth(props.nodes, node.id)
+  const spot = props.drag && props.drag.id !== node.id && props.drag.spot?.id === node.id ? props.drag.spot.place : null
 
   function openMenu(event: React.MouseEvent<HTMLButtonElement>) {
     const up = event.currentTarget.getBoundingClientRect().bottom > window.innerHeight - 240
@@ -250,7 +340,18 @@ function Branch(props: ColumnProps & { node: CategoryNode }) {
 
   return (
     <li>
-      <div className={`cat-row${menuOpen ? ' menu-open' : ''}`}>
+      <div className={`cat-row${menuOpen ? ' menu-open' : ''}${props.drag?.id === node.id ? ' dragging' : ''}${spot ? ` drop-${spot}` : ''}`} data-cat-id={node.id}>
+        <button
+          type="button"
+          className="cat-grip"
+          aria-label={`Reordenar ${node.name}`}
+          onPointerDown={(event) => props.beginDrag(node.id, event)}
+          onPointerMove={props.moveDrag}
+          onPointerUp={props.endDrag}
+          onPointerCancel={props.endDrag}
+        >
+          ⋮⋮
+        </button>
         {children.length > 0 || childDraft ? (
           <button type="button" className={`cat-twist${expanded ? ' open' : ''}`} aria-expanded={expanded} aria-label={expanded ? `Cerrar ${node.name}` : `Abrir ${node.name}`} onClick={() => props.toggle(node.id)}>
             <Chevron />
@@ -301,6 +402,7 @@ function Branch(props: ColumnProps & { node: CategoryNode }) {
               setRename={props.setRename}
               startDraft={props.startDraft}
               moveCategoryNode={props.moveCategoryNode}
+              placeCategoryNode={props.placeCategoryNode}
               setCategoryIcon={props.setCategoryIcon}
               removeCategoryNode={props.removeCategoryNode}
             />
@@ -315,6 +417,7 @@ function Branch(props: ColumnProps & { node: CategoryNode }) {
           {childDraft && (
             <li>
               <div className="cat-row">
+                <span className="cat-grip" />
                 <span className="cat-twist" />
                 <span className="cat-badge">
                   <Glyph icon="tag" />
@@ -375,10 +478,13 @@ function Menu(props: {
   setRename: (rename: { id: string; name: string } | null) => void
   startDraft: (side: 'ingreso' | 'gasto', parentId: string | null, pickSide: boolean) => void
   moveCategoryNode: (id: string, parentId: string | null) => void
+  placeCategoryNode: (id: string, parentId: string | null, beforeId: string | null) => void
   setCategoryIcon: (id: string, icon: CategoryIcon) => void
   removeCategoryNode: (id: string, moveTo: string | null) => void
 }) {
   const count = invoiceCount(props.nodes, props.invoices, props.node.id)
+  const siblings = props.nodes.filter((item) => item.parentId === props.node.parentId && item.side === props.node.side)
+  const index = siblings.findIndex((item) => item.id === props.node.id)
   const targets = moveTargets(props.nodes, props.node.id)
   const doomed = new Set(subtreeIds(props.nodes, props.node.id))
   const destinations = props.nodes.filter((node) => node.side === props.node.side && !doomed.has(node.id))
@@ -388,6 +494,29 @@ function Menu(props: {
         <>
           <button type="button" onClick={() => { props.setRename({ id: props.node.id, name: props.node.name }); props.setMenu(null) }}>
             Renombrar
+          </button>
+          <button
+            type="button"
+            disabled={index <= 0}
+            onClick={() => {
+              const neighbor = siblings[index - 1]
+              if (!neighbor) return
+              props.placeCategoryNode(props.node.id, props.node.parentId, neighbor.id)
+              props.setMenu(null)
+            }}
+          >
+            Subir
+          </button>
+          <button
+            type="button"
+            disabled={index < 0 || index >= siblings.length - 1}
+            onClick={() => {
+              const after = siblings[index + 2]
+              props.placeCategoryNode(props.node.id, props.node.parentId, after?.id ?? null)
+              props.setMenu(null)
+            }}
+          >
+            Bajar
           </button>
           {canHaveChild(props.nodes, props.node.id) && (
             <button type="button" onClick={() => props.startDraft(props.node.side, props.node.id, false)}>

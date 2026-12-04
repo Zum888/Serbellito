@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { categoryByValue, categoryPath } from '../categories'
 import {
@@ -17,6 +17,7 @@ import { formatDate, money, norm } from '../format'
 import { useStore } from '../store'
 import type { Application, Invoice, Movement, PartyNickname, PartyProfile } from '../types'
 import { InvoiceDetail } from './facturas'
+import { MxDate } from './fields'
 
 function shownParty(rfc: string, profiles: PartyProfile[]): Party | undefined {
   const base = partyByRfc(rfc)
@@ -274,7 +275,11 @@ function PartyDetail({ rfc }: { rfc: string }) {
   const [copied, setCopied] = useState(false)
   const [editingNick, setEditingNick] = useState(false)
   const [nickDraft, setNickDraft] = useState(savedApodo)
-  const [tab, setTab] = useState<'facturas' | 'movimientos'>('facturas')
+  const [tab, setTab] = useState<'todo' | 'facturas' | 'movimientos'>('todo')
+  const [invoiceFrom, setInvoiceFrom] = useState('')
+  const [invoiceTo, setInvoiceTo] = useState('')
+  const [moveFrom, setMoveFrom] = useState('')
+  const [moveTo, setMoveTo] = useState('')
   const [invoiceQuery, setInvoiceQuery] = useState('')
   const [invoiceFilter, setInvoiceFilter] = useState<(typeof INVOICE_FILTERS)[number]['id']>('todas')
   const [invoiceMenu, setInvoiceMenu] = useState(false)
@@ -283,6 +288,10 @@ function PartyDetail({ rfc }: { rfc: string }) {
   const [moveMenu, setMoveMenu] = useState(false)
   const [dateDesc, setDateDesc] = useState(true)
   const [panelId, setPanelId] = useState<string | null>(null)
+  useEffect(() => {
+    if (tab === 'todo') return
+    document.getElementById(tab === 'facturas' ? 'party-facturas' : 'party-movimientos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [tab])
   if (!party) {
     return (
       <div className="page">
@@ -321,6 +330,8 @@ function PartyDetail({ rfc }: { rfc: string }) {
     if (invoiceFilter !== 'todas' && cancelled) return false
     const status = listStatus(invoice, state.movements, state.applications)
     if (invoiceFilter !== 'todas' && status !== invoiceFilter) return false
+    if (invoiceFrom && invoice.issueDate < invoiceFrom) return false
+    if (invoiceTo && invoice.issueDate > invoiceTo) return false
     const uso = usoLine(invoice.usoCfdi)
     return textHits(invoiceQuery, `${invoice.folio} ${uso} ${invoice.metodo} ${money(invoice.total)}`)
   })
@@ -328,6 +339,8 @@ function PartyDetail({ rfc }: { rfc: string }) {
   const moveRows = movements.filter((movement) => {
     const status = moveStatus(movement, state.applications)
     if (moveFilter !== 'todas' && status !== moveFilter) return false
+    if (moveFrom && movement.date < moveFrom) return false
+    if (moveTo && movement.date > moveTo) return false
     const amount = movement.cargo || movement.abono
     return textHits(moveQuery, `${movement.concept} ${bankName(movement.accountId)} ${money(amount)}`)
   })
@@ -515,28 +528,18 @@ function PartyDetail({ rfc }: { rfc: string }) {
           </div>
         </div>
         <div className="tabs party-tabs">
-          <button
-            type="button"
-            className={tab === 'facturas' ? 'on' : ''}
-            onClick={() => {
-              setTab('facturas')
-              document.getElementById('party-facturas')?.scrollIntoView({ block: 'start' })
-            }}
-          >
+          <button type="button" className={tab === 'todo' ? 'on' : ''} onClick={() => setTab('todo')}>
+            Todo
+          </button>
+          <button type="button" className={tab === 'facturas' ? 'on' : ''} onClick={() => setTab('facturas')}>
             Facturas
           </button>
-          <button
-            type="button"
-            className={tab === 'movimientos' ? 'on' : ''}
-            onClick={() => {
-              setTab('movimientos')
-              document.getElementById('party-movimientos')?.scrollIntoView({ block: 'start' })
-            }}
-          >
+          <button type="button" className={tab === 'movimientos' ? 'on' : ''} onClick={() => setTab('movimientos')}>
             Movimientos bancarios
           </button>
         </div>
-        <section id="party-facturas">
+        {tab !== 'movimientos' && (
+        <section id="party-facturas" className={tab === 'facturas' ? 'party-section lit' : 'party-section'}>
             <div className="party-bar">
               <h2>Facturas ({shownInvoices.length})</h2>
               <div className="party-controls">
@@ -547,6 +550,8 @@ function PartyDetail({ rfc }: { rfc: string }) {
                   </svg>
                   <input value={invoiceQuery} placeholder="Buscar por folio, monto o uso CFDI" onChange={(event) => setInvoiceQuery(event.target.value)} />
                 </label>
+                <MxDate label="Desde" value={invoiceFrom} onChange={setInvoiceFrom} />
+                <MxDate label="Hasta" value={invoiceTo} onChange={setInvoiceTo} />
                 <FilterMenu label={INVOICE_FILTERS.find((item) => item.id === invoiceFilter)?.label ?? 'Todas'} open={invoiceMenu} onToggle={() => setInvoiceMenu((value) => !value)}>
                   {INVOICE_FILTERS.map((item) => (
                     <button
@@ -634,7 +639,9 @@ function PartyDetail({ rfc }: { rfc: string }) {
               </div>
             )}
           </section>
-          <section id="party-movimientos">
+        )}
+        {tab !== 'facturas' && (
+          <section id="party-movimientos" className={tab === 'movimientos' ? 'party-section lit' : 'party-section'}>
             <div className="party-bar">
               <h2>Movimientos bancarios ({moveRows.length})</h2>
               <div className="party-controls">
@@ -645,6 +652,8 @@ function PartyDetail({ rfc }: { rfc: string }) {
                   </svg>
                   <input value={moveQuery} placeholder="Buscar por descripción o importe" onChange={(event) => setMoveQuery(event.target.value)} />
                 </label>
+                <MxDate label="Desde" value={moveFrom} onChange={setMoveFrom} />
+                <MxDate label="Hasta" value={moveTo} onChange={setMoveTo} />
                 <FilterMenu label={MOVE_FILTERS.find((item) => item.id === moveFilter)?.label ?? 'Todas'} open={moveMenu} onToggle={() => setMoveMenu((value) => !value)}>
                   {MOVE_FILTERS.map((item) => (
                     <button
@@ -683,7 +692,9 @@ function PartyDetail({ rfc }: { rfc: string }) {
                         <tr key={movement.id}>
                           <td>{formatDate(movement.date)}</td>
                           <td>{bankName(movement.accountId)}</td>
-                          <td className="party-desc">{movement.concept}</td>
+                          <td className="party-desc" title={movement.reference ? `${movement.concept} · ${movement.reference}` : movement.concept}>
+                            {movement.reference ? `${movement.concept} · ${movement.reference}` : movement.concept}
+                          </td>
                           <td className="num">{money(amount)} MXN</td>
                           <td>
                             <span className={`estado ${status}`}>
@@ -699,6 +710,7 @@ function PartyDetail({ rfc }: { rfc: string }) {
               </div>
             )}
           </section>
+        )}
       </div>
       {panelId && (
         <InvoiceDetail

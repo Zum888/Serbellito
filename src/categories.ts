@@ -120,3 +120,34 @@ export function moveTargets(nodes: CategoryNode[], id: string): { id: string | n
 export function canHaveChild(nodes: CategoryNode[], id: string): boolean {
   return categoryDepth(nodes, id) < 3
 }
+
+export function placeCategoryNodes(nodes: CategoryNode[], id: string, parentId: string | null, beforeId: string | null): CategoryNode[] {
+  const node = categoryNode(nodes, id)
+  if (!node || beforeId === id) return nodes
+  if (parentId) {
+    const parent = categoryNode(nodes, parentId)
+    if (!parent || parent.side !== node.side) return nodes
+    if (subtreeIds(nodes, id).includes(parentId)) return nodes
+    if (categoryDepth(nodes, parentId) + subtreeHeight(nodes, id) > 3) return nodes
+  }
+  if (beforeId) {
+    const before = categoryNode(nodes, beforeId)
+    if (!before || before.side !== node.side || before.parentId !== parentId) return nodes
+    if (subtreeIds(nodes, id).includes(beforeId)) return nodes
+  }
+  const updated = { ...node, parentId }
+  const rest = nodes.filter((item) => item.id !== id)
+  if (!beforeId) {
+    const siblings = rest.filter((item) => item.parentId === parentId && item.side === node.side)
+    const last = siblings[siblings.length - 1]
+    if (!last) return [...rest, updated]
+    const index = rest.findIndex((item) => item.id === last.id)
+    const next = rest.slice()
+    next.splice(index + 1, 0, updated)
+    return next
+  }
+  const index = rest.findIndex((item) => item.id === beforeId)
+  const next = rest.slice()
+  next.splice(index, 0, updated)
+  return next
+}

@@ -649,6 +649,11 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
           )}
         </div>
       </header>
+      <section className="sat-block datos">
+        <header className="sat-block-head">
+          <SectionIcon kind="doc" />
+          <h2>Datos de la factura</h2>
+        </header>
       <dl className="sat-grid">
         <div>
           <dt>RFC</dt>
@@ -738,9 +743,13 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
           </button>
         </section>
       )}
+      </section>
       {!cancelled && hasComplement && (
-        <section className="sat-complements">
-          <h2>Complementos de pago</h2>
+        <section className="sat-block pagos">
+          <header className="sat-block-head">
+            <SectionIcon kind="pay" />
+            <h2>Complementos de pago <span>· {docs.length}</span></h2>
+          </header>
           <p className="sat-sub">
             {docs.length} {docs.length === 1 ? 'complemento' : 'complementos'} · {money(docs.reduce((sum, doc) => sum + doc.amount, 0))} pagados de{' '}
             {money(invoice.total)}
@@ -762,17 +771,20 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
           </div>
         </section>
       )}
-      {!cancelled && (hasComplement ? applied.length > 0 : true) && <hr className="sat-rule" />}
-      {!cancelled && (hasComplement ? applied.length > 0 : true) && (
-      <section className="sat-bank">
+      {!cancelled && (
+      <section className="sat-block banco">
+        <header className="sat-block-head">
+          <SectionIcon kind="bank" />
+          <h2>Movimientos bancarios <span>· {applied.length + (hasComplement ? 0 : available.length)}</span></h2>
+        </header>
         {hasComplement ? (
-          <>
-            <h2>Movimientos conciliados</h2>
+          applied.length > 0 ? (
             <p className="sat-sub">Quedaron conciliados automáticamente con el complemento.</p>
-          </>
+          ) : (
+            <p className="sat-sub">Todavía no hay un movimiento conciliado con este complemento.</p>
+          )
         ) : (
           <>
-            <h2>Posibles movimientos bancarios</h2>
             {available.length > 0 ? (
               <p className="sat-sub">
                 {available.length} {available.length === 1 ? 'movimiento sin conciliar' : 'movimientos sin conciliar'} de {razon}. Elige uno o varios.
@@ -887,5 +899,25 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
       </div>
     )}
     </div>
+  )
+}
+
+function SectionIcon({ kind }: { kind: 'doc' | 'pay' | 'bank' }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {kind === 'doc' && (
+        <>
+          <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
+          <path d="M14 3v6h6M8 13h8M8 17h5" />
+        </>
+      )}
+      {kind === 'pay' && (
+        <>
+          <rect x="3" y="6" width="18" height="12" rx="2" />
+          <path d="M3 10h18" />
+        </>
+      )}
+      {kind === 'bank' && <path d="M4 10h16M6 10v7M12 10v7M18 10v7M3 17h18M12 4 3 9h18z" />}
+    </svg>
   )
 }

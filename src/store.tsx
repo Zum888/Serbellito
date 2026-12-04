@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { DEMO_CATEGORY_NODES, categoryNode, subtreeIds } from './categories'
+import { DEMO_CATEGORY_NODES, categoryNode, placeCategoryNodes, subtreeIds } from './categories'
 import { CATEGORIES, COMPANY, EXAMPLE_RULES, selectedAccountId } from './catalog'
 import { interpret } from './chat'
 import { complementoForPayment, fingerprint, guidedOrder, listStatus, movementRemaining, paymentsWithoutInvoice, unreconciledPartyPayments } from './domain'
@@ -294,6 +294,7 @@ type Action =
   | { type: 'add-category-node'; name: string; side: 'gasto' | 'ingreso'; parentId: string | null; icon: CategoryIcon }
   | { type: 'rename-category-node'; id: string; name: string }
   | { type: 'move-category-node'; id: string; parentId: string | null }
+  | { type: 'place-category-node'; id: string; parentId: string | null; beforeId: string | null }
   | { type: 'set-category-icon'; id: string; icon: CategoryIcon }
   | { type: 'remove-category-node'; id: string; moveTo: string | null }
   | { type: 'set-invoice-category'; invoiceId: string; categoryId: string | null }
@@ -456,6 +457,8 @@ function reducer(state: AppState, action: Action): AppState {
       }
       return { ...state, categoryNodes: state.categoryNodes.map((item) => (item.id === node.id ? { ...item, parentId: action.parentId } : item)) }
     }
+    case 'place-category-node':
+      return { ...state, categoryNodes: placeCategoryNodes(state.categoryNodes, action.id, action.parentId, action.beforeId) }
     case 'set-category-icon':
       return { ...state, categoryNodes: state.categoryNodes.map((node) => (node.id === action.id ? { ...node, icon: action.icon } : node)) }
     case 'remove-category-node': {
@@ -726,6 +729,7 @@ type StoreValue = {
   addCategoryNode: (name: string, side: 'gasto' | 'ingreso', parentId: string | null, icon: CategoryIcon) => void
   renameCategoryNode: (id: string, name: string) => void
   moveCategoryNode: (id: string, parentId: string | null) => void
+  placeCategoryNode: (id: string, parentId: string | null, beforeId: string | null) => void
   setCategoryIcon: (id: string, icon: CategoryIcon) => void
   removeCategoryNode: (id: string, moveTo: string | null) => void
   setInvoiceCategory: (invoiceId: string, categoryId: string | null) => void
@@ -855,6 +859,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addCategoryNode: (name, side, parentId, icon) => dispatch({ type: 'add-category-node', name, side, parentId, icon }),
       renameCategoryNode: (id, name) => dispatch({ type: 'rename-category-node', id, name }),
       moveCategoryNode: (id, parentId) => dispatch({ type: 'move-category-node', id, parentId }),
+      placeCategoryNode: (id, parentId, beforeId) => dispatch({ type: 'place-category-node', id, parentId, beforeId }),
       setCategoryIcon: (id, icon) => dispatch({ type: 'set-category-icon', id, icon }),
       removeCategoryNode: (id, moveTo) => dispatch({ type: 'remove-category-node', id, moveTo }),
       setInvoiceCategory: (invoiceId, categoryId) => dispatch({ type: 'set-invoice-category', invoiceId, categoryId }),
