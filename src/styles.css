@@ -219,6 +219,46 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .page h1 { font-size: 28px; letter-spacing: -0.03em; }
 .detail h1 { margin: 12px 0 6px; }
 .sat-detail { width: 100%; }
+.facturas-split { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.facturas-split > .page { min-width: 0; }
+.invoice-panel {
+  width: 45%;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--line);
+  background: #fff;
+}
+.invoice-panel .panel-scroll { flex: 1; min-height: 0; overflow: auto; padding: 20px 22px 16px; }
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.panel-foot .sat-go { margin-right: auto; }
+.invoice-panel .sat-grid { grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+.invoice-panel h1 { font-size: 32px; }
+.invoice-panel .sat-head { flex-wrap: wrap; }
+.invoice-panel .sat-tools { flex-wrap: wrap; justify-content: flex-end; }
+.invoice-panel .sat-strip { flex-wrap: wrap; align-items: flex-start; }
+.invoice-panel .sat-strip p { flex-wrap: wrap; justify-content: flex-start; }
+.invoice-panel .panel-x { font-size: 18px; line-height: 1; padding: 0 10px; }
+.panel-next {
+  display: flex;
+  margin-left: auto;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.panel-next:hover { color: var(--blue-ink); }
 .sat-back {
   color: var(--muted);
   font-size: 14px;
@@ -674,6 +714,16 @@ button:disabled { opacity: 0.45; cursor: default; }
 .invoice-table .col-mark { text-align: center; }
 .invoice-table .col-go { color: var(--muted); text-align: right; }
 .invoice-table tr.picked { background: #f7f6f4; }
+.invoice-table tr.selected { background: var(--blue-soft); }
+.invoice-table tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--blue); }
+.facturas-split.open .table-wrap { overflow-x: hidden; }
+.invoice-table.compact {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+}
+.invoice-table.compact th:nth-child(2),
+.invoice-table.compact td:nth-child(2) { min-width: 0; }
 .invoice-table input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--blue); }
 .invoice-table .col-rfc {
   color: var(--muted);

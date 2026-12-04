@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ACCOUNTS, USO_CFDI, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
   filterInvoices,
@@ -78,13 +78,24 @@ function bankMark(linked: boolean, suggested: boolean): 'green' | 'amber' | 'das
   return 'dash'
 }
 
+function needsReconcile(invoice: Invoice, movements: Parameters<typeof listStatus>[1], applications: Parameters<typeof listStatus>[2]) {
+  if (invoice.vigencia === 'cancelado') return false
+  const status = listStatus(invoice, movements, applications)
+  return status === 'por_confirmar' || status === 'sin_vincular'
+}
+
 export function Facturas() {
-  const { state, setInvoiceTab, setInvoiceFilters, openDetail } = useStore()
+  const { state, setInvoiceTab, setInvoiceFilters } = useStore()
   const guided = state.guided
   const freshIds = new Set(guided?.phase === 'running' ? guided.order.slice(Math.max(0, guided.step - 8), guided.step) : [])
   const [more, setMore] = useState(false)
   const [dateDesc, setDateDesc] = useState(true)
   const [picked, setPicked] = useState<string[]>([])
+  const [panelId, setPanelId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!panelId) return
+    document.querySelector(`[data-guided-id="${panelId}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [panelId])
   if (state.detail?.type === 'invoice') return <InvoiceDetail id={state.detail.id} />
 
   const parties = partiesFor(state.invoices, state.invoiceTab)
@@ -104,12 +115,19 @@ export function Facturas() {
   const rows = dateDesc ? filtered : [...filtered].reverse()
   const extra = Boolean(filters.party !== 'todas' || filters.vigencia !== 'todas' || filters.pago !== 'todas' || filters.complemento !== 'todas')
   const allPicked = rows.length > 0 && rows.every((invoice) => picked.includes(invoice.id))
+  const compact = Boolean(panelId)
+  const panelIndex = rows.findIndex((invoice) => invoice.id === panelId)
+  const nextPending = panelId
+    ? rows.find((invoice, index) => index > panelIndex && needsReconcile(invoice, state.movements, state.applications)) ??
+      rows.find((invoice) => invoice.id !== panelId && needsReconcile(invoice, state.movements, state.applications))
+    : undefined
 
   function togglePick(id: string) {
     setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
   }
 
   return (
+    <div className={`facturas-split${compact ? ' open' : ''}`}>
     <div className="page">
       <header className="page-head">
         <div>
@@ -249,34 +267,40 @@ export function Facturas() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table className="invoice-table">
+          <table className={`invoice-table${compact ? ' compact' : ''}`}>
             <thead>
               <tr>
-                <th className="col-check">
-                  <input
-                    type="checkbox"
-                    aria-label="Seleccionar facturas"
-                    checked={allPicked}
-                    onChange={() => setPicked(allPicked ? [] : rows.map((invoice) => invoice.id))}
-                  />
-                </th>
+                {!compact && (
+                  <th className="col-check">
+                    <input
+                      type="checkbox"
+                      aria-label="Seleccionar facturas"
+                      checked={allPicked}
+                      onChange={() => setPicked(allPicked ? [] : rows.map((invoice) => invoice.id))}
+                    />
+                  </th>
+                )}
                 <th>Folio</th>
                 <th>Razón social / Apodo</th>
-                <th>RFC</th>
-                <th>
-                  <button type="button" className="sort" onClick={() => setDateDesc((value) => !value)}>
-                    Fecha {dateDesc ? '↓' : '↑'}
-                  </button>
-                </th>
-                <th>Uso CFDI</th>
-                <th>Método</th>
+                {!compact && <th>RFC</th>}
+                {!compact && (
+                  <th>
+                    <button type="button" className="sort" onClick={() => setDateDesc((value) => !value)}>
+                      Fecha {dateDesc ? '↓' : '↑'}
+                    </button>
+                  </th>
+                )}
+                {!compact && <th>Uso CFDI</th>}
+                {!compact && <th>Método</th>}
                 <th className="num">Monto</th>
-                <th className="col-mark">Banco</th>
-                <th className="col-mark">Complemento</th>
+                {!compact && <th className="col-mark">Banco</th>}
+                {!compact && <th className="col-mark">Complemento</th>}
                 <th>Estado</th>
-                <th className="col-go">
-                  <span className="clip-label">Abrir</span>
-                </th>
+                {!compact && (
+                  <th className="col-go">
+                    <span className="clip-label">Abrir</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -294,48 +318,60 @@ export function Facturas() {
                 return (
                   <tr
                     key={invoice.id}
-                    className={`click${fresh ? ' fresh' : ''}${picked.includes(invoice.id) ? ' picked' : ''}`}
+                    className={`click${fresh ? ' fresh' : ''}${picked.includes(invoice.id) ? ' picked' : ''}${panelId === invoice.id ? ' selected' : ''}`}
                     data-guided-id={invoice.id}
-                    onClick={() => openDetail({ type: 'invoice', id: invoice.id })}
+                    onClick={() => setPanelId(invoice.id)}
                   >
-                    <td className="col-check" onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Seleccionar ${invoice.folio}`}
-                        checked={picked.includes(invoice.id)}
-                        onChange={() => togglePick(invoice.id)}
-                      />
-                    </td>
+                    {!compact && (
+                      <td className="col-check" onClick={(event) => event.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Seleccionar ${invoice.folio}`}
+                          checked={picked.includes(invoice.id)}
+                          onChange={() => togglePick(invoice.id)}
+                        />
+                      </td>
+                    )}
                     <td>
                       <strong>{invoice.folio}</strong>
                     </td>
                     <td className="col-name" title={party.title}>
                       <span className="cell-clip">{party.text}</span>
                     </td>
-                    <td className="col-rfc">{invoice.rfc}</td>
-                    <td className="col-date">{formatDate(invoice.issueDate)}</td>
-                    <td className="col-uso" title={uso}>
-                      <span className="cell-clip">{uso}</span>
-                    </td>
-                    <td>
-                      <span className="metodo-pill">{invoice.metodo}</span>
-                    </td>
+                    {!compact && <td className="col-rfc">{invoice.rfc}</td>}
+                    {!compact && <td className="col-date">{formatDate(invoice.issueDate)}</td>}
+                    {!compact && (
+                      <td className="col-uso" title={uso}>
+                        <span className="cell-clip">{uso}</span>
+                      </td>
+                    )}
+                    {!compact && (
+                      <td>
+                        <span className="metodo-pill">{invoice.metodo}</span>
+                      </td>
+                    )}
                     <td className="num">{money(invoice.total)} MXN</td>
-                    <td className="col-mark">
-                      {bank === 'dash' ? <span className="dash">—</span> : <i className={`mark ${bank}`} aria-hidden="true" />}
-                    </td>
-                    <td className="col-mark">
-                      {complement === 'dash' ? <span className="dash">—</span> : <i className={`mark ${complement}`} aria-hidden="true" />}
-                    </td>
+                    {!compact && (
+                      <td className="col-mark">
+                        {bank === 'dash' ? <span className="dash">—</span> : <i className={`mark ${bank}`} aria-hidden="true" />}
+                      </td>
+                    )}
+                    {!compact && (
+                      <td className="col-mark">
+                        {complement === 'dash' ? <span className="dash">—</span> : <i className={`mark ${complement}`} aria-hidden="true" />}
+                      </td>
+                    )}
                     <td>
                       <span className={`estado ${status}`}>
                         {status === 'conciliada' && <i aria-hidden="true">✓</i>}
                         {STATUS_LABEL[status]}
                       </span>
                     </td>
-                    <td className="col-go" aria-hidden="true">
-                      ›
-                    </td>
+                    {!compact && (
+                      <td className="col-go" aria-hidden="true">
+                        ›
+                      </td>
+                    )}
                   </tr>
                 )
               })}
@@ -343,6 +379,16 @@ export function Facturas() {
           </table>
         </div>
       )}
+    </div>
+    {panelId && (
+      <InvoiceDetail
+        key={panelId}
+        id={panelId}
+        panel
+        onClose={() => setPanelId(null)}
+        onNext={nextPending ? () => setPanelId(nextPending.id) : undefined}
+      />
+    )}
     </div>
   )
 }
@@ -369,12 +415,25 @@ function accountLine(accountId: string, concept: string): string {
   return `${account?.bank ?? 'Cuenta'} ${tail}`.trim()
 }
 
-function InvoiceDetail({ id }: { id: string }) {
-  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile } = useStore()
+function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; panel?: boolean; onClose?: () => void; onNext?: () => void }) {
+  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf } = useStore()
   const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [openConcept, setOpenConcept] = useState<string | null>(null)
+  useEffect(() => {
+    if (!panel) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || pdf) return
+      if (menu) {
+        setMenu(false)
+        return
+      }
+      onClose?.()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [panel, pdf, menu, onClose])
   const invoice = state.invoices.find((item) => item.id === id)
   if (!invoice) {
     return (
@@ -434,11 +493,15 @@ function InvoiceDetail({ id }: { id: string }) {
     setMenu(false)
   }
 
+  const canGo = !hasComplement && Boolean(selected) && pending > 0
   return (
-    <div className="page sat-detail">
-      <button type="button" className="sat-back" onClick={closeDetail}>
-        ← {state.detailBack?.detail?.type === 'movement' ? 'Volver al movimiento' : state.detailBack?.detail?.type === 'party' ? 'Volver' : 'Volver a facturas'}
-      </button>
+    <div className={panel ? 'invoice-panel' : 'page sat-detail'} role={panel ? 'complementary' : undefined} aria-label={panel ? `Factura ${invoice.folio}` : undefined}>
+    <div className={panel ? 'panel-scroll sat-detail' : undefined}>
+      {!panel && (
+        <button type="button" className="sat-back" onClick={closeDetail}>
+          ← {state.detailBack?.detail?.type === 'movement' ? 'Volver al movimiento' : state.detailBack?.detail?.type === 'party' ? 'Volver' : 'Volver a facturas'}
+        </button>
+      )}
       <header className="sat-head">
         <div className="sat-title">
           <h1>{invoice.folio}</h1>
@@ -487,6 +550,11 @@ function InvoiceDetail({ id }: { id: string }) {
               </div>
             )}
           </div>
+          {panel && (
+            <button type="button" className="sat-tool panel-x" aria-label="Cerrar" onClick={onClose}>
+              ×
+            </button>
+          )}
         </div>
       </header>
       <dl className="sat-grid">
@@ -660,13 +728,28 @@ function InvoiceDetail({ id }: { id: string }) {
             })}
           </ul>
         )}
-        {!hasComplement && selected && pending > 0 && (
+        {!panel && canGo && selected && (
           <button type="button" className="btn sat-go" onClick={() => confirmReconcile(selected.movement.id, [invoice.id])}>
             {actionLabel}
           </button>
         )}
       </section>
       )}
+    </div>
+    {panel && (canGo || onNext) && (
+      <div className="panel-foot">
+        {canGo && selected && (
+          <button type="button" className="btn sat-go" onClick={() => confirmReconcile(selected.movement.id, [invoice.id])}>
+            {actionLabel}
+          </button>
+        )}
+        {onNext && (
+          <button type="button" className="panel-next" onClick={onNext}>
+            Siguiente por conciliar ›
+          </button>
+        )}
+      </div>
+    )}
     </div>
   )
 }
