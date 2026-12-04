@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { ACCOUNTS, USO_CFDI, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
+  exactPaymentIds,
   filterInvoices,
-  invoiceCandidates,
   listStatus,
   movementRemaining,
   partiesFor,
-  paymentOf,
   paymentStatus,
   pendingBalance,
+  unreconciledPartyPayments,
   visibleFlow,
 } from '../domain'
 import type { InvoiceListStatus } from '../domain'
@@ -415,12 +415,33 @@ function accountLine(accountId: string, concept: string): string {
   return `${account?.bank ?? 'Cuenta'} ${tail}`.trim()
 }
 
+function SelectionSummary({ selected, pending }: { selected: number; pending: number }) {
+  const diff = pending - selected
+  return (
+    <p className="sat-picked">
+      <span>
+        Seleccionado {money(selected)} de {money(pending)}
+      </span>
+      {diff === 0 && selected > 0 && (
+        <i className="ok" aria-label="Cuadra exacto">
+          ✓
+        </i>
+      )}
+      {diff > 0 && <span className="short">Faltan {money(diff)}</span>}
+      {diff < 0 && <span className="over">Sobran {money(-diff)}</span>}
+    </p>
+  )
+}
+
 export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; panel?: boolean; onClose?: () => void; onNext?: () => void }) {
   const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf } = useStore()
   const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string[] | null>(null)
   const [openConcept, setOpenConcept] = useState<string | null>(null)
+  useEffect(() => {
+    setPicked(null)
+  }, [id])
   useEffect(() => {
     if (!panel) return
     function onKey(event: KeyboardEvent) {
@@ -453,8 +474,18 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
   const showApodo = Boolean(apodo) && apodo.toLocaleLowerCase('es-MX') !== razon.toLocaleLowerCase('es-MX')
   const pending = pendingBalance(invoice, state.applications)
   const status = paymentStatus(invoice, state.applications)
-  const candidates = invoiceCandidates(invoice, state.movements, state.invoices, state.applications)
-  const selected = candidates.find((item) => item.selectable && item.movement.id === picked) ?? candidates.find((item) => item.selectable)
+  const available = unreconciledPartyPayments(invoice, state.movements, state.applications)
+  const suggestion = exactPaymentIds(
+    [...available]
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+      .map((movement) => ({ id: movement.id, amount: movementRemaining(movement, state.applications) })),
+    pending,
+  )
+  const chosen = (picked ?? suggestion).filter((movementId) => available.some((movement) => movement.id === movementId))
+  const selectedSum = chosen.reduce((sum, movementId) => {
+    const movement = available.find((item) => item.id === movementId)
+    return sum + (movement ? movementRemaining(movement, state.applications) : 0)
+  }, 0)
   const applied = state.applications
     .filter((item) => item.invoiceId === invoice.id)
     .map((item) => ({ item, movement: state.movements.find((movement) => movement.id === item.movementId) }))
@@ -467,9 +498,7 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
   const hasComplement = docs.length > 0
   const uso = usoLabel(invoice.usoCfdi).replace(`${invoice.usoCfdi} `, '')
   const pill = invoice.vigencia === 'cancelado' ? 'Cancelada' : status === 'pagada' ? 'Conciliada' : 'Vigente'
-  const take = selected ? Math.min(movementRemaining(selected.movement, state.applications), pending) : 0
-  const after = pending - take
-  const actionLabel = after > 0 ? `Aplicar parcialidad · queda ${money(after)}` : 'Conciliar factura'
+  const actionLabel = `Conciliar con ${chosen.length} ${chosen.length === 1 ? 'movimiento' : 'movimientos'}`
 
   function copyUuid() {
     const done = () => {
@@ -493,7 +522,17 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
     setMenu(false)
   }
 
-  const canGo = !hasComplement && Boolean(selected) && pending > 0
+  const canGo = !hasComplement && chosen.length > 0 && pending > 0
+
+  function toggleMovement(movementId: string) {
+    const base = picked ?? suggestion
+    const next = base.includes(movementId) ? base.filter((item) => item !== movementId) : [...base, movementId]
+    setPicked(next)
+  }
+
+  function applyChosen() {
+    for (const movementId of chosen) confirmReconcile(movementId, [invoice!.id])
+  }
   return (
     <div className={panel ? 'invoice-panel' : 'page sat-detail'} role={panel ? 'complementary' : undefined} aria-label={panel ? `Factura ${invoice.folio}` : undefined}>
     <div className={panel ? 'panel-scroll sat-detail' : undefined}>
@@ -640,12 +679,12 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
         ) : (
           <>
             <h2>Posibles movimientos bancarios</h2>
-            {candidates.length > 0 ? (
+            {available.length > 0 ? (
               <p className="sat-sub">
-                Encontramos {candidates.length} {candidates.length === 1 ? 'movimiento que puede coincidir' : 'movimientos que pueden coincidir'} con esta factura.
+                {available.length} {available.length === 1 ? 'movimiento sin conciliar' : 'movimientos sin conciliar'} de {razon}. Elige uno o varios.
               </p>
             ) : applied.length === 0 ? (
-              <p className="sat-sub">Aún no llega este pago al banco.</p>
+              <p className="sat-sub">Aún no llega un pago de {razon} al banco.</p>
             ) : (
               <p className="sat-sub">Esta factura ya tiene pagos del banco.</p>
             )}
@@ -685,69 +724,81 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
             })}
           </ul>
         )}
-        {!hasComplement && candidates.length > 0 && (
+        {!hasComplement && available.length > 0 && (
           <ul className="sat-moves">
-            {candidates.map((candidate) => {
-              const full = `${candidate.movement.concept}${candidate.movement.reference ? ` · ${candidate.movement.reference}` : ''}`
-              const opened = openConcept === candidate.movement.id
-              const amount = candidate.selectable ? movementRemaining(candidate.movement, state.applications) : paymentOf(candidate.movement)
+            {available.map((movement) => {
+              const full = `${movement.concept}${movement.reference ? ` · ${movement.reference}` : ''}`
+              const opened = openConcept === movement.id
+              const amount = movementRemaining(movement, state.applications)
+              const suggested = suggestion.includes(movement.id)
+              const checked = chosen.includes(movement.id)
               return (
-                <li key={candidate.movement.id} className="sat-move">
+                <li key={movement.id} className={`sat-move${suggested ? ' suggested' : ''}${checked ? ' on' : ''}`}>
                   <label className="sat-move-main">
-                    <input
-                      type="radio"
-                      name={`mov-${invoice.id}`}
-                      checked={selected?.movement.id === candidate.movement.id}
-                      disabled={!candidate.selectable}
-                      onChange={() => setPicked(candidate.movement.id)}
-                    />
+                    <input type="checkbox" checked={checked} onChange={() => toggleMovement(movement.id)} />
                     <span>
-                      <strong>{accountLine(candidate.movement.accountId, candidate.movement.concept)}</strong>
+                      <strong>{accountLine(movement.accountId, movement.concept)}</strong>
                       <button
                         type="button"
                         className={`sat-concept${opened ? ' open' : ''}`}
                         title={full}
                         onClick={(event) => {
                           event.preventDefault()
-                          setOpenConcept(opened ? null : candidate.movement.id)
+                          setOpenConcept(opened ? null : movement.id)
                         }}
                       >
                         {full}
                       </button>
                     </span>
-                    <span>{formatDate(candidate.movement.date)}</span>
+                    <span>{formatDate(movement.date)}</span>
                     <span className="sat-amt">{money(amount)} MXN</span>
                   </label>
                   <div className="sat-tags">
-                    <span>{movementKind(candidate.movement.concept)}</span>
-                    {candidate.reasons.length > 0 && <span className="why">{candidate.reasons.join(' · ')}</span>}
-                    {candidate.usedFolios.length > 0 && <span className="used">Usado en {candidate.usedFolios.join(', ')}</span>}
+                    <span>{movementKind(movement.concept)}</span>
+                    {suggested && <span className="why">Sugerido</span>}
                   </div>
                 </li>
               )
             })}
           </ul>
         )}
-        {!panel && canGo && selected && (
-          <button type="button" className="btn sat-go" onClick={() => confirmReconcile(selected.movement.id, [invoice.id])}>
-            {actionLabel}
-          </button>
+        {!panel && pending > 0 && !hasComplement && (
+          <div className="sat-apply">
+            <SelectionSummary selected={selectedSum} pending={pending} />
+            {canGo && (
+              <button type="button" className="btn sat-go" onClick={applyChosen}>
+                {actionLabel}
+              </button>
+            )}
+          </div>
         )}
       </section>
       )}
     </div>
-    {panel && (canGo || onNext) && (
+    {panel && !hasComplement && pending > 0 && (
       <div className="panel-foot">
-        {canGo && selected && (
-          <button type="button" className="btn sat-go" onClick={() => confirmReconcile(selected.movement.id, [invoice.id])}>
-            {actionLabel}
-          </button>
-        )}
-        {onNext && (
+        <SelectionSummary selected={selectedSum} pending={pending} />
+        <div className="panel-foot-actions">
+          {canGo && (
+            <button type="button" className="btn sat-go" onClick={applyChosen}>
+              {actionLabel}
+            </button>
+          )}
+          {onNext && (
+            <button type="button" className="panel-next" onClick={onNext}>
+              Siguiente por conciliar ›
+            </button>
+          )}
+        </div>
+      </div>
+    )}
+    {panel && (hasComplement || pending <= 0) && onNext && (
+      <div className="panel-foot">
+        <div className="panel-foot-actions">
           <button type="button" className="panel-next" onClick={onNext}>
             Siguiente por conciliar ›
           </button>
-        )}
+        </div>
       </div>
     )}
     </div>

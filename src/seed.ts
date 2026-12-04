@@ -3,8 +3,12 @@ import {
   attentionItems,
   findParty,
   guidedOrder,
+  exactPaymentIds,
   invoiceCandidates,
   invoiceFlow,
+  movementRemaining,
+  partyMovements,
+  unreconciledPartyPayments,
   invoicesWithoutRelation,
   movementsWithoutRelation,
   invoiceReconciliation,
@@ -740,6 +744,80 @@ function build(): SeedData {
     })
   }
 
+  const tiendas = CUSTOMERS.find((item) => item.name === 'Tiendas del Centro')
+  const rosa = CUSTOMERS.find((item) => item.name === 'Cremería La Rosa')
+  if (!tiendas || !rosa) throw new Error('Split demo parties')
+  add(invoice({
+    id: 'inv-partes-20',
+    direction: 'emitida',
+    folio: 'D-521',
+    uuid: nextUuid(),
+    rfc: tiendas.rfc,
+    name: tiendas.name,
+    issueDate: '2026-11-02',
+    total: cents(20000),
+    metodo: 'PUE',
+    usoCfdi: 'G01',
+    vigencia: 'vigente',
+    complemento: 'no_aplica',
+    concept: 'Pedido de tienda',
+    formaPago: '03',
+  }))
+  ;[
+    { date: '2026-11-03', accountId: 'acc-bbva' as const, reference: 'CLAVE RASTREO 2026110304' },
+    { date: '2026-11-06', accountId: 'acc-banorte' as const, reference: 'REF 0052001' },
+    { date: '2026-11-10', accountId: 'acc-bbva' as const, reference: 'AUT 774120' },
+    { date: '2026-11-12', accountId: 'acc-banorte' as const, reference: 'CLAVE RASTREO 2026111218' },
+  ].forEach((row, index) => {
+    movements.push({
+      id: `mov-partes-20-${index + 1}`,
+      date: row.date,
+      concept: 'DEPOSITO SPEI TIENDAS DEL CENTRO',
+      accountId: row.accountId,
+      cargo: 0,
+      abono: cents(5000),
+      category: 'cobros de clientes',
+      reconciliation: 'sin_coincidencia',
+      suggestionIds: [],
+      reference: row.reference,
+      origin: 'seed',
+    })
+  })
+  add(invoice({
+    id: 'inv-parcial-12',
+    direction: 'emitida',
+    folio: 'D-522',
+    uuid: nextUuid(),
+    rfc: rosa.rfc,
+    name: rosa.name,
+    issueDate: '2026-11-01',
+    total: cents(12000),
+    metodo: 'PUE',
+    usoCfdi: 'G01',
+    vigencia: 'vigente',
+    complemento: 'no_aplica',
+    concept: 'Pedido de mostrador',
+    formaPago: '03',
+  }))
+  ;[
+    { date: '2026-11-04', amount: 3200, accountId: 'acc-bbva' as const, reference: 'REF 0066108' },
+    { date: '2026-11-08', amount: 4500, accountId: 'acc-banorte' as const, reference: 'CLAVE RASTREO 2026110815' },
+  ].forEach((row, index) => {
+    movements.push({
+      id: `mov-parcial-12-${index + 1}`,
+      date: row.date,
+      concept: 'DEPOSITO SPEI CREMERÍA LA ROSA',
+      accountId: row.accountId,
+      cargo: 0,
+      abono: cents(row.amount),
+      category: 'cobros de clientes',
+      reconciliation: 'sin_coincidencia',
+      suggestionIds: [],
+      reference: row.reference,
+      origin: 'seed',
+    })
+  })
+
   return { invoices, movements, applications, complementos }
 }
 
@@ -751,9 +829,35 @@ function assertSeed(data: SeedData) {
   if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
-  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length) {
+  const splitIssued = data.invoices.filter((item) => item.id === 'inv-partes-20' || item.id === 'inv-parcial-12')
+  if (splitIssued.length !== 2) throw new Error('Split demo invoices')
+  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
+  const partes = data.invoices.find((item) => item.id === 'inv-partes-20')!
+  const partesMoves = unreconciledPartyPayments(partes, data.movements, data.applications)
+  if (partes.folio !== 'D-521' || partes.total !== cents(20000) || partesMoves.length !== 4 || partesMoves.some((item) => item.abono !== cents(5000))) {
+    throw new Error(`D-521 deposits ${partesMoves.length}`)
+  }
+  const partesIds = exactPaymentIds(
+    [...partesMoves]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((item) => ({ id: item.id, amount: movementRemaining(item, data.applications) })),
+    partes.total,
+  )
+  if (partesIds.length !== 4) throw new Error('D-521 should suggest four deposits')
+  const parcial = data.invoices.find((item) => item.id === 'inv-parcial-12')!
+  const parcialMoves = unreconciledPartyPayments(parcial, data.movements, data.applications)
+  const parcialIds = exactPaymentIds(
+    parcialMoves.map((item) => ({ id: item.id, amount: movementRemaining(item, data.applications) })),
+    parcial.total,
+  )
+  if (parcial.folio !== 'D-522' || parcialMoves.length < 2 || parcialIds.length !== 0) {
+    throw new Error(`D-522 deposits ${parcialMoves.length} cover ${parcialIds.length}`)
+  }
+  const tiendasMoves = partyMovements(partes.rfc, data.movements, data.invoices, data.applications)
+  if (!partesMoves.every((item) => tiendasMoves.some((row) => row.id === item.id))) throw new Error('Directory misses D-521 deposits')
+  if (!data.invoices.some((item) => item.rfc === partes.rfc && item.folio === 'D-521')) throw new Error('Directory invoice D-521')
   const folios = new Set(data.invoices.map((item) => item.folio))
   const uuids = new Set(data.invoices.map((item) => item.uuid))
   if (folios.size !== data.invoices.length || uuids.size !== data.invoices.length) throw new Error('Duplicated folio or UUID')

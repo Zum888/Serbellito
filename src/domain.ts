@@ -675,6 +675,43 @@ function conceptNames(invoice: Invoice): string[] {
   )
 }
 
+export function unreconciledPartyPayments(invoice: Invoice, movements: Movement[], applications: Application[]): Movement[] {
+  if (invoice.vigencia !== 'vigente' || pendingBalance(invoice, applications) <= 0) return []
+  const wantCargo = invoice.direction === 'recibida'
+  const names = conceptNames(invoice)
+  return movements
+    .filter((movement) => {
+      if (movement.reconciliation === 'no_requiere') return false
+      if (wantCargo ? movement.cargo <= 0 : movement.abono <= 0) return false
+      if (movementRemaining(movement, applications) <= 0) return false
+      if (applications.some((item) => item.movementId === movement.id && item.invoiceId === invoice.id)) return false
+      const text = `${movement.concept} ${movement.reference ?? ''}`
+      if (norm(text).includes(norm(invoice.rfc))) return true
+      return names.some((name) => nameInConcept(text, name))
+    })
+    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+}
+
+export function exactPaymentIds(rows: { id: string; amount: number }[], target: number): string[] {
+  if (target <= 0 || rows.length === 0 || rows.length > 16) return []
+  let best: string[] | null = null
+  const current: string[] = []
+  const walk = (index: number, sum: number) => {
+    if (sum === target && current.length > 0) {
+      if (!best || current.length > best.length) best = [...current]
+      return
+    }
+    if (index >= rows.length || sum > target) return
+    if (best && current.length + (rows.length - index) <= best.length) return
+    current.push(rows[index].id)
+    walk(index + 1, sum + rows[index].amount)
+    current.pop()
+    walk(index + 1, sum)
+  }
+  walk(0, 0)
+  return best ?? []
+}
+
 export function invoiceCandidates(
   invoice: Invoice,
   movements: Movement[],
@@ -762,10 +799,23 @@ export function movementRfc(movement: Movement, invoices: Invoice[], application
 export type PartyLedger = { rfc: string; name: string; pending: number }
 
 export function partyMovements(rfc: string, movements: Movement[], invoices: Invoice[], applications: Application[]): Movement[] {
-  const invoiceIds = new Set(invoices.filter((invoice) => invoice.rfc === rfc).map((invoice) => invoice.id))
+  const party = partyByRfc(rfc)
+  const invoiceIds = new Set(
+    invoices.filter((invoice) => invoice.rfc === rfc || (party !== undefined && invoice.name === party.name)).map((invoice) => invoice.id),
+  )
   const linked = new Set(applications.filter((item) => invoiceIds.has(item.invoiceId)).map((item) => item.movementId))
   return movements
-    .filter((movement) => linked.has(movement.id) || movementRfc(movement, invoices, applications) === rfc)
+    .filter((movement) => {
+      if (movement.reconciliation === 'no_requiere') return false
+      if (linked.has(movement.id)) return true
+      const appliedAway = applications.some((item) => item.movementId === movement.id && !invoiceIds.has(item.invoiceId))
+      if (appliedAway && movementRemaining(movement, applications) <= 0) return false
+      if (!party) return movementRfc(movement, invoices, applications) === rfc
+      const text = `${movement.concept} ${movement.reference ?? ''}`
+      if (norm(text).includes(norm(party.rfc))) return true
+      if (partyAliases(party).some((alias) => nameInConcept(text, alias))) return true
+      return movementRfc(movement, invoices, applications) === rfc
+    })
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
 }
 

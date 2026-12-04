@@ -232,21 +232,43 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
   border-left: 1px solid var(--line);
   background: #fff;
 }
-.invoice-panel .panel-scroll { flex: 1; min-height: 0; overflow: auto; padding: 20px 22px 16px; }
+.invoice-panel .panel-scroll { flex: 1; min-height: 0; overflow: auto; padding: 16px 22px 8px; }
+.invoice-panel .sat-move { padding: 8px 12px; }
+.invoice-panel .sat-tags { margin-top: 4px; }
+.invoice-panel .sat-grid dd { font-size: 14.5px; }
 .panel-foot {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  padding: 12px 22px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 8px 22px 12px;
   border-top: 1px solid var(--line);
   background: #fff;
 }
-.panel-foot .sat-go { margin-right: auto; }
-.invoice-panel .sat-grid { grid-template-columns: 1fr 1fr; gap: 16px 20px; }
-.invoice-panel h1 { font-size: 32px; }
-.invoice-panel .sat-head { flex-wrap: wrap; }
-.invoice-panel .sat-tools { flex-wrap: wrap; justify-content: flex-end; }
+.panel-foot-actions { display: flex; align-items: center; gap: 12px; }
+.panel-foot-actions .sat-go { margin-right: auto; }
+.panel-foot-actions .panel-next { margin-left: auto; }
+.sat-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.sat-picked .ok { color: #3ead69; font-style: normal; font-weight: 700; }
+.sat-picked .short { color: var(--muted); font-weight: 600; }
+.sat-picked .over { color: var(--amber); font-weight: 600; }
+.sat-apply { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 8px; }
+.sat-move.suggested { background: var(--blue-soft); }
+.sat-move.on { background: #f7faf8; }
+.sat-move input { accent-color: var(--blue); width: 16px; height: 16px; }
+.invoice-panel .sat-grid { grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.invoice-panel .sat-detail h1 { font-size: 32px; }
+.invoice-panel .sat-head { flex-wrap: nowrap; align-items: center; margin-bottom: 12px; }
+.invoice-panel .sat-tools { flex-wrap: nowrap; justify-content: flex-end; }
+.invoice-panel .sat-tool { height: 34px; padding: 0 8px; font-size: 13px; }
 .invoice-panel .sat-strip { flex-wrap: wrap; align-items: flex-start; }
 .invoice-panel .sat-strip p { flex-wrap: wrap; justify-content: flex-start; }
 .invoice-panel .panel-x { font-size: 18px; line-height: 1; padding: 0 10px; }
@@ -661,6 +683,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .estado.por_confirmar,
 .estado.sin_complemento { background: #f8f3ea; color: var(--amber); }
 .estado.sin_vincular { background: #f6ecea; color: var(--danger); }
+.estado.cancelada { background: #f3f1ee; color: var(--muted); }
 .dash { color: var(--muted); }
 .sort { color: var(--muted); font-size: 12px; font-weight: 650; }
 .sort:hover { color: var(--text); }

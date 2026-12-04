@@ -308,15 +308,17 @@ function PartyDetail({ rfc }: { rfc: string }) {
   ]
   const selected = picked || rule?.category || choices[0] || ''
   const invoices = state.invoices
-    .filter((invoice) => invoice.rfc === rfc && invoice.vigencia === 'vigente')
+    .filter((invoice) => invoice.rfc === rfc || invoice.name === party.name)
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || a.folio.localeCompare(b.folio, 'es-MX'))
-  const vigentes = invoices
+  const vigentes = invoices.filter((invoice) => invoice.vigencia === 'vigente')
   const facturado = vigentes.reduce((sum, invoice) => sum + invoice.total, 0)
   const porConciliar = vigentes.reduce((sum, invoice) => sum + pendingBalance(invoice, state.applications), 0)
   const conciliado = Math.max(0, facturado - porConciliar)
   const doneRatio = facturado > 0 ? conciliado / facturado : 0
   const movements = partyMovements(rfc, state.movements, state.invoices, state.applications)
   const invoiceRows = invoices.filter((invoice) => {
+    const cancelled = invoice.vigencia === 'cancelado'
+    if (invoiceFilter !== 'todas' && cancelled) return false
     const status = listStatus(invoice, state.movements, state.applications)
     if (invoiceFilter !== 'todas' && status !== invoiceFilter) return false
     const uso = usoLine(invoice.usoCfdi)
@@ -491,7 +493,7 @@ function PartyDetail({ rfc }: { rfc: string }) {
         <div className="party-stats">
           <div className="party-stat">
             <span>Facturas</span>
-            <strong>{vigentes.length}</strong>
+            <strong>{invoices.length}</strong>
           </div>
           <div className="party-stat">
             <span>Total facturado</span>
@@ -586,6 +588,7 @@ function PartyDetail({ rfc }: { rfc: string }) {
                   </thead>
                   <tbody>
                     {shownInvoices.map((invoice) => {
+                      const cancelled = invoice.vigencia === 'cancelado'
                       const status = listStatus(invoice, state.movements, state.applications)
                       const linked = state.applications.some((item) => item.invoiceId === invoice.id)
                       const suggested = state.movements.some((item) => item.reconciliation === 'por_revisar' && item.suggestionIds.includes(invoice.id))
@@ -618,9 +621,9 @@ function PartyDetail({ rfc }: { rfc: string }) {
                             </td>
                           )}
                           <td>
-                            <span className={`estado ${status}`}>
-                              {status === 'conciliada' && <i aria-hidden="true">✓</i>}
-                              {PARTY_STATUS[status]}
+                            <span className={`estado ${cancelled ? 'cancelada' : status}`}>
+                              {!cancelled && status === 'conciliada' && <i aria-hidden="true">✓</i>}
+                              {cancelled ? 'Cancelada' : PARTY_STATUS[status]}
                             </span>
                           </td>
                         </tr>
