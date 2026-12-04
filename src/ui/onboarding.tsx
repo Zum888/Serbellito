@@ -467,7 +467,8 @@ function Company() {
 function Sat() {
   const { state, patchOnboarding } = useStore()
   const [rfc, setRfc] = useState(state.onboarding.profile.rfc)
-  const [password, setPassword] = useState('')
+  const [showDied, setShowDied] = useState(false)
+  const diedRef = useRef<HTMLInputElement>(null)
   const [running, setRunning] = useState(false)
   const [beat, setBeat] = useState(0)
   const [hint, setHint] = useState('')
@@ -476,7 +477,7 @@ function Sat() {
   const received = state.invoices.filter((invoice) => invoice.direction === 'recibida').length
   const issued = state.invoices.filter((invoice) => invoice.direction === 'emitida').length
   const jobs: Job[] = [
-    { title: 'Conectar', state: 'conectando', detail: 'Entrando al SAT con el RFC. Simulación: la CIEC no se envía.' },
+    { title: 'Conectar', state: 'conectando', detail: 'Entrando al SAT con el RFC. Simulación: la Contraseña DIED no se guarda ni se envía.' },
     { title: 'Bajar facturas', state: 'descargando', detail: `100 CFDIs · ${received} recibidas · ${issued} emitidas` },
     { title: 'Verificar', state: 'verificando', detail: 'Vigencias, complementos y lo que todavía no cierra.' },
     {
@@ -500,12 +501,10 @@ function Sat() {
   }, [running, beat, jobs.length, patchOnboarding])
 
   function start() {
-    const typed = password.trim()
-    if (!rfc.trim() || !typed) {
-      setHint('Escribe el RFC y la contraseña CIEC para simular la consulta. También puedes saltar.')
+    if (!rfc.trim()) {
+      setHint('Escribe el RFC para simular la consulta. También puedes saltar.')
       return
     }
-    setPassword('')
     setHint('')
     setBeat(1)
     setRunning(true)
@@ -549,17 +548,27 @@ function Sat() {
             <input value={rfc} onChange={(event) => setRfc(event.target.value)} />
           </label>
           <label className="field">
-            Contraseña CIEC
-            <input
-              type="password"
-              value={password}
-              autoComplete="off"
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            Contraseña DIED
+            <span className="pass">
+              <input
+                ref={diedRef}
+                type={showDied ? 'text' : 'password'}
+                defaultValue="padrino prueba"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Contraseña DIED"
+              />
+              <button type="button" aria-pressed={showDied} onClick={() => setShowDied((current) => !current)}>
+                {showDied ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </span>
           </label>
           {hint && <p className="field-error">{hint}</p>}
           <FillButton
-            onClick={() => type([{ write: setRfc, value: state.onboarding.profile.rfc || DEMO_COMPANY.rfc }])}
+            onClick={() => {
+              if (diedRef.current) diedRef.current.value = 'padrino prueba'
+              type([{ write: setRfc, value: state.onboarding.profile.rfc || DEMO_COMPANY.rfc }])
+            }}
           />
           <button type="submit" className="btn primary" data-testid="sat-next">
             Continuar

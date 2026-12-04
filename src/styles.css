@@ -1386,6 +1386,20 @@ tr.fresh { background: #f7f6f4; }
 .pill-form { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .pill-form .field { min-width: 0; gap: 6px; }
 .pill-form .field input, .pill-form .field select { height: 48px; border-radius: 999px; padding: 0 18px; border-color: #e4ded6; background: #fff; }
+.pill-form .pass { position: relative; display: block; }
+.pill-form .pass input { width: 100%; padding-right: 6.4rem; }
+.pill-form .pass button {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: #6e5424;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
 .column .pill-form .btn.primary,
 .column .pill-form .btn.primary:hover {
   background: #2e69f4;

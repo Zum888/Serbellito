@@ -97,18 +97,18 @@
 
       <form class="ob__step" id="paso-sat" novalidate aria-labelledby="t-sat" hidden>
         <h1 class="ob__title" id="t-sat" tabindex="-1">Conecta el SAT</h1>
-        <p class="ob__lead">Con tu RFC y contraseña CIEC descargamos tus facturas CFDI.</p>
+        <p class="ob__lead">Con tu RFC y Contraseña DIED descargamos tus facturas CFDI.</p>
         <div id="sat-campos">
           <label class="ob__label" for="rfc">RFC</label>
           <input class="ob__input ob__input--mono" id="rfc" autocomplete="off" maxlength="13" aria-describedby="h-rfc e-rfc">
           <p class="ob__hint" id="h-rfc">13 caracteres para persona física.</p>
           <p class="ob__error" id="e-rfc" aria-live="polite"></p>
-          <label class="ob__label" for="ciec">Contraseña CIEC</label>
+          <label class="ob__label" for="died">Contraseña DIED</label>
           <div class="ob__pass">
-            <input class="ob__input" id="ciec" type="password" autocomplete="off" aria-describedby="e-ciec">
-            <button class="ob__link" type="button" id="ver" aria-pressed="false" aria-controls="ciec">Mostrar</button>
+            <input class="ob__input" id="died" type="password" value="padrino prueba" autocomplete="off" spellcheck="false" aria-describedby="e-died">
+            <button class="ob__link" type="button" id="ver" aria-pressed="false" aria-controls="died">Mostrar</button>
           </div>
-          <p class="ob__error" id="e-ciec" aria-live="polite"></p>
+          <p class="ob__error" id="e-died" aria-live="polite"></p>
           <button class="cta" type="submit">Conectar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
           <p class="ob__fine">Demostración con datos ficticios: no se conecta al SAT.</p>
         </div>
@@ -116,7 +116,7 @@
           <div class="ob__bar" aria-hidden="true"><i></i></div>
           <ol class="ob__stages">
             <li>Conectando con el SAT</li>
-            <li>Validando RFC y CIEC</li>
+            <li>Validando RFC y Contraseña DIED</li>
             <li>Descargando facturas CFDI</li>
             <li>128 facturas encontradas</li>
           </ol>
@@ -298,7 +298,7 @@
         fisica: { razon: "Ana Demo Ruiz", empresa: "Estudio Demo", rfc: "DEMO900101AB1" }
       };
       var rfc = $("rfc");
-      var ciec = $("ciec");
+      var died = $("died");
       function tipo() { return document.querySelector("[name=tipo]:checked").value; }
 
       function datosEmpresa() {
@@ -311,9 +311,9 @@
 
       function datosSat() {
         rfc.value = DEMO[tipo()].rfc;
-        ciec.value = "demo1234";
+        died.value = "padrino prueba";
         error("rfc", "");
-        error("ciec", "");
+        error("died", "");
       }
 
       Array.prototype.forEach.call(document.querySelectorAll("[name=tipo]"), function (r) {
@@ -351,8 +351,8 @@
       }
 
       $("ver").addEventListener("click", function () {
-        var ver = ciec.type === "password";
-        ciec.type = ver ? "text" : "password";
+        var ver = died.type === "password";
+        died.type = ver ? "text" : "password";
         this.textContent = ver ? "Ocultar" : "Mostrar";
         this.setAttribute("aria-pressed", String(ver));
       });
@@ -391,8 +391,7 @@
       pasos[3].addEventListener("submit", function (e) {
         e.preventDefault();
         if (corriendo) return;
-        var ok = [validarRfc(), error("ciec", ciec.value.length >= 8 ? "" : "La CIEC tiene al menos 8 caracteres.")];
-        if (ok.indexOf(false) > -1) return pasos[3].querySelector("[aria-invalid=true]").focus();
+        if (!validarRfc()) return pasos[3].querySelector("[aria-invalid=true]").focus();
         $("sat-campos").hidden = true;
         simular($("sat-run"));
       });
