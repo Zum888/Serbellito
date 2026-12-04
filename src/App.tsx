@@ -81,7 +81,7 @@ export function App() {
           </button>
           <button type="button" className={state.route === 'personas' ? 'nav on' : 'nav'} onClick={() => go('personas')}>
             <IconPeople />
-            <span>Clientes y proveedores</span>
+            <span>Directorio</span>
           </button>
         </nav>
         <button type="button" className="reset" onClick={() => setConfirmReset(true)}>

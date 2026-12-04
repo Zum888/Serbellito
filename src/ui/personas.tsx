@@ -12,23 +12,12 @@ import {
   usoLabel,
   type Party,
 } from '../catalog'
-import { listStatus, movementRfc, partyLedgers, partyMovements, pendingBalance } from '../domain'
+import { listStatus, partyLedgers, partyMovements, pendingBalance } from '../domain'
 import type { InvoiceListStatus } from '../domain'
 import { formatDate, money, norm } from '../format'
-import { SEED } from '../seed'
 import { useStore } from '../store'
 import type { Application, Invoice, Movement, PartyNickname, PartyProfile } from '../types'
 import { InvoiceDetail } from './facturas'
-
-const demoRfcs = new Set(SEED.invoices.map((invoice) => invoice.rfc))
-for (const movement of SEED.movements) {
-  const rfc = movementRfc(movement, SEED.invoices, SEED.applications)
-  if (rfc) demoRfcs.add(rfc)
-}
-
-function justArrived(rfc: string, nicknames: PartyNickname[]): boolean {
-  return !demoRfcs.has(rfc) && !nicknameOf(rfc, nicknames)
-}
 
 function shownParty(rfc: string, profiles: PartyProfile[]): Party | undefined {
   const base = partyByRfc(rfc)
@@ -54,150 +43,108 @@ export function Personas() {
   return <PartyList onTour={() => setTour(true)} />
 }
 
+function shortLine(rfc: string, razon: string, profiles: PartyProfile[], nicknames: PartyNickname[]): string {
+  const apodo = nicknameOf(rfc, nicknames)?.apodo.trim() ?? ''
+  const sub = shownParty(rfc, profiles)?.subnombre.trim() ?? ''
+  const candidate = apodo || sub
+  if (!candidate || candidate.toLocaleLowerCase('es-MX') === razon.toLocaleLowerCase('es-MX')) return '—'
+  return candidate
+}
+
 function PartyList({ onTour }: { onTour: () => void }) {
-  const { state } = useStore()
-  const [tab, setTab] = useState<'clientes' | 'proveedores'>('clientes')
+  const { state, openDetail } = useStore()
+  const [tab, setTab] = useState<'todos' | 'ingresos' | 'egresos'>('todos')
   const [query, setQuery] = useState('')
-  const direction = tab === 'clientes' ? 'emitida' : 'recibida'
   const rows = useMemo(() => {
+    const map = new Map<string, { rfc: string; name: string; facturado: number; pendiente: number }>()
+    for (const invoice of state.invoices) {
+      if (invoice.vigencia !== 'vigente') continue
+      if (tab === 'ingresos' && invoice.direction !== 'emitida') continue
+      if (tab === 'egresos' && invoice.direction !== 'recibida') continue
+      const current = map.get(invoice.rfc) ?? { rfc: invoice.rfc, name: invoice.name, facturado: 0, pendiente: 0 }
+      current.facturado += invoice.total
+      current.pendiente += pendingBalance(invoice, state.applications)
+      map.set(invoice.rfc, current)
+    }
     const q = norm(query)
-    return partyLedgers(state.invoices, state.applications, direction).filter((row) => {
-      if (!q) return true
-      const party = shownParty(row.rfc, state.partyProfiles)
-      const nick = nicknameOf(row.rfc, state.nicknames)
-      if (party && partyMatches(party, query)) return true
-      return norm(`${nick?.apodo ?? ''} ${row.name} ${row.rfc}`).includes(q)
-    })
-  }, [direction, query, state.applications, state.invoices, state.nicknames, state.partyProfiles])
+    return [...map.values()]
+      .filter((row) => {
+        if (!q) return true
+        const party = shownParty(row.rfc, state.partyProfiles)
+        const nick = nicknameOf(row.rfc, state.nicknames)
+        if (party && partyMatches(party, query)) return true
+        return norm(`${nick?.apodo ?? ''} ${row.name} ${row.rfc}`).includes(q)
+      })
+      .sort((a, b) => legalName(a.rfc, a.name, state.partyProfiles).localeCompare(legalName(b.rfc, b.name, state.partyProfiles), 'es-MX'))
+  }, [query, state.applications, state.invoices, state.nicknames, state.partyProfiles, tab])
 
   return (
-    <div className="page people">
+    <div className="page">
       <header className="page-head">
         <div>
-          <h1>Clientes y proveedores</h1>
-          <p className="muted">El apodo es el nombre con el que tú los reconoces.</p>
+          <h1>Directorio</h1>
+          <p className="muted">Lo que falta por cobrar o por pagar, a partir de las facturas y del RFC.</p>
         </div>
-        <button type="button" className="nick-primary" data-testid="poner-apodos" onClick={onTour}>
+        <button type="button" className="btn quiet" data-testid="poner-apodos" onClick={onTour}>
           Poner apodos
         </button>
       </header>
-      <div className="tabs">
-        <button type="button" className={tab === 'clientes' ? 'on' : ''} onClick={() => setTab('clientes')}>
-          Clientes
-        </button>
-        <button type="button" className={tab === 'proveedores' ? 'on' : ''} onClick={() => setTab('proveedores')}>
-          Proveedores
-        </button>
+      <div className="dir-tools">
+        <div className="tabs">
+          <button type="button" className={tab === 'todos' ? 'on' : ''} onClick={() => setTab('todos')}>
+            Todos
+          </button>
+          <button type="button" className={tab === 'ingresos' ? 'on' : ''} onClick={() => setTab('ingresos')}>
+            Ingresos
+          </button>
+          <button type="button" className={tab === 'egresos' ? 'on' : ''} onClick={() => setTab('egresos')}>
+            Egresos
+          </button>
+        </div>
+        <label className="dir-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6" />
+            <path d="M16 16l4 4" />
+          </svg>
+          <input value={query} placeholder="Nombre corto, razón social o RFC" onChange={(event) => setQuery(event.target.value)} />
+        </label>
       </div>
-      <label className="field grow cat-search">
-        <span>Buscar</span>
-        <input value={query} placeholder="Apodo, razón social o RFC" onChange={(event) => setQuery(event.target.value)} />
-      </label>
       {rows.length === 0 ? (
         <p className="empty">Nadie coincide.</p>
       ) : (
-        <ul className="nick-list">
-          {rows.map((row) => (
-            <PartyNick
-              key={row.rfc}
-              rfc={row.rfc}
-              legal={legalName(row.rfc, row.name, state.partyProfiles)}
-              asking={justArrived(row.rfc, state.nicknames)}
-            />
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-function PartyNick({ rfc, legal, asking }: { rfc: string; legal: string; asking: boolean }) {
-  const { state, saveNickname, openDetail } = useStore()
-  const record = nicknameOf(rfc, state.nicknames)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(record?.apodo ?? '')
-  const firstTime = asking && !record
-  const hasApodo = Boolean(record?.apodo)
-  const showEditor = firstTime || editing
-  const shown = hasApodo ? record?.apodo ?? legal : legal
-
-  function start(event: { preventDefault: () => void; stopPropagation: () => void }) {
-    event.preventDefault()
-    event.stopPropagation()
-    if (!editing) setDraft(record?.apodo ?? '')
-    setEditing(true)
-  }
-
-  function save(event: { preventDefault: () => void; stopPropagation: () => void }) {
-    event.preventDefault()
-    event.stopPropagation()
-    const apodo = draft.trim()
-    saveNickname(rfc, apodo, apodo.length === 0)
-    setDraft(apodo)
-    setEditing(false)
-  }
-
-  function onKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      save(event)
-    }
-    if (event.key === 'Escape' && !firstTime) {
-      event.preventDefault()
-      setDraft(record?.apodo ?? '')
-      setEditing(false)
-    }
-  }
-
-  return (
-    <li className="nick-row" data-testid={`nick-${rfc}`} onClick={() => openDetail({ type: 'party', id: rfc })}>
-      <div className="nick-name">
-        <strong>{shown}</strong>
-        {hasApodo && (
-          <>
-            <span className="nick-sep" aria-hidden="true">·</span>
-            <strong className="nick-legal">{legal}</strong>
-          </>
-        )}
-        {!hasApodo && !showEditor && (
-          <button type="button" className="nick-put" onClick={start}>
-            poner apodo
-          </button>
-        )}
-      </div>
-      {hasApodo && <p className="nick-rfc">{rfc}</p>}
-      {showEditor && (
-        <div className="nick-edit" onClick={(event) => event.stopPropagation()}>
-          {firstTime && <span className="nick-ask">¿Cómo le llamas?</span>}
-          <input
-            value={draft}
-            aria-label={firstTime ? '¿Cómo le llamas?' : `Apodo de ${shown}`}
-            placeholder="Apodo"
-            autoFocus={editing && !firstTime}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKey}
-          />
-          <button type="button" className="nick-save" onClick={save}>
-            Guardar
-          </button>
-          {firstTime && (
-            <button
-              type="button"
-              className="nick-skip"
-              onClick={(event) => {
-                event.preventDefault()
-                event.stopPropagation()
-                saveNickname(rfc, '', true)
-                setDraft('')
-                setEditing(false)
-              }}
-            >
-              Saltar
-            </button>
-          )}
+        <div className="table-wrap">
+          <table className="dir-table">
+            <thead>
+              <tr>
+                <th>Razón social</th>
+                <th>RFC</th>
+                <th className="num">Total facturado</th>
+                <th className="num">Total sin conciliar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const razon = legalName(row.rfc, row.name, state.partyProfiles)
+                const corto = shortLine(row.rfc, razon, state.partyProfiles, state.nicknames)
+                return (
+                  <tr key={row.rfc} className="click" data-testid={`nick-${row.rfc}`} onClick={() => openDetail({ type: 'party', id: row.rfc })}>
+                    <td>
+                      <div className="dir-name">
+                        <strong>{razon}</strong>
+                        <span>{corto}</span>
+                      </div>
+                    </td>
+                    <td className="dir-rfc">{row.rfc}</td>
+                    <td className="num">{money(row.facturado)} MXN</td>
+                    <td className="num">{money(row.pendiente)} MXN</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       )}
-    </li>
+    </div>
   )
 }
 
@@ -340,7 +287,7 @@ function PartyDetail({ rfc }: { rfc: string }) {
     return (
       <div className="page">
         <button type="button" className="party-back" onClick={closeDetail}>
-          ← Clientes y proveedores
+          ← Directorio
         </button>
         <p>No encontré ese RFC.</p>
       </div>
@@ -438,7 +385,7 @@ function PartyDetail({ rfc }: { rfc: string }) {
     <div className={`facturas-split${panelId ? ' open' : ''}`}>
       <div className="page party-sheet" data-testid="party-detail">
         <button type="button" className="party-back" onClick={closeDetail}>
-          ← Clientes y proveedores
+          ← Directorio
         </button>
         <div className="party-idline">
           <div className="party-headname">
