@@ -1386,19 +1386,27 @@ tr.fresh { background: #f7f6f4; }
 .pill-form { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .pill-form .field { min-width: 0; gap: 6px; }
 .pill-form .field input, .pill-form .field select { height: 48px; border-radius: 999px; padding: 0 18px; border-color: #e4ded6; background: #fff; }
-.pill-form .pass { position: relative; display: block; }
-.pill-form .pass input { width: 100%; padding-right: 6.4rem; }
-.pill-form .pass button {
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  transform: translateY(-50%);
-  border: 0;
-  background: none;
-  color: #6e5424;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+.pill-form .credential {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 18px;
+  border: 1px dashed #d5cfc6;
+  border-radius: 999px;
+  background: #f3f0eb;
+  color: #9a9288;
+  font-size: 14px;
+}
+.pill-form .credential svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .column .pill-form .btn.primary,
 .column .pill-form .btn.primary:hover {
@@ -1717,6 +1725,12 @@ tr.fresh { background: #f7f6f4; }
   border-radius: 12px;
   background: #f6f1ea;
   color: #1c1916;
+}
+.sky-main .pill-form .credential {
+  height: 52px;
+  border-radius: 12px;
+  border-color: #e0d6cb;
+  background: #efeae3;
 }
 .sky-main .gate-drop { margin-top: 18px; border-color: #e6d9cb; border-radius: 16px; background: #f6f1ea; box-shadow: none; }
 .sky-main .gate-card-item { border-color: #e6d9cb; border-radius: 16px; background: #f6f1ea; box-shadow: none; }

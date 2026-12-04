@@ -97,26 +97,24 @@
 
       <form class="ob__step" id="paso-sat" novalidate aria-labelledby="t-sat" hidden>
         <h1 class="ob__title" id="t-sat" tabindex="-1">Conecta el SAT</h1>
-        <p class="ob__lead">Con tu RFC y Contraseña DIED descargamos tus facturas CFDI.</p>
+        <p class="ob__lead">Con el RFC de demostración simulamos la descarga de tus facturas CFDI.</p>
         <div id="sat-campos">
           <label class="ob__label" for="rfc">RFC</label>
-          <input class="ob__input ob__input--mono" id="rfc" autocomplete="off" maxlength="13" aria-describedby="h-rfc e-rfc">
+          <input class="ob__input ob__input--mono" id="rfc" value="DEMO900101AB1" autocomplete="off" maxlength="13" aria-describedby="h-rfc e-rfc">
           <p class="ob__hint" id="h-rfc">13 caracteres para persona física.</p>
           <p class="ob__error" id="e-rfc" aria-live="polite"></p>
-          <label class="ob__label" for="died">Contraseña DIED</label>
-          <div class="ob__pass">
-            <input class="ob__input" id="died" type="password" value="padrino prueba" autocomplete="off" spellcheck="false" aria-describedby="e-died">
-            <button class="ob__link" type="button" id="ver" aria-pressed="false" aria-controls="died">Mostrar</button>
+          <div class="ob__credential" role="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            <span>Credencial simulada · no se requiere en la demo</span>
           </div>
-          <p class="ob__error" id="e-died" aria-live="polite"></p>
-          <button class="cta" type="submit">Conectar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="cta" type="submit">Conectar SAT (demo) <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
           <p class="ob__fine">Demostración con datos ficticios: no se conecta al SAT.</p>
         </div>
         <div class="ob__run" id="sat-run" hidden>
           <div class="ob__bar" aria-hidden="true"><i></i></div>
           <ol class="ob__stages">
             <li>Conectando con el SAT</li>
-            <li>Validando RFC y Contraseña DIED</li>
+            <li>Validando el RFC</li>
             <li>Descargando facturas CFDI</li>
             <li>128 facturas encontradas</li>
           </ol>
@@ -298,7 +296,6 @@
         fisica: { razon: "Ana Demo Ruiz", empresa: "Estudio Demo", rfc: "DEMO900101AB1" }
       };
       var rfc = $("rfc");
-      var died = $("died");
       function tipo() { return document.querySelector("[name=tipo]:checked").value; }
 
       function datosEmpresa() {
@@ -311,9 +308,7 @@
 
       function datosSat() {
         rfc.value = DEMO[tipo()].rfc;
-        died.value = "padrino prueba";
         error("rfc", "");
-        error("died", "");
       }
 
       Array.prototype.forEach.call(document.querySelectorAll("[name=tipo]"), function (r) {
@@ -349,13 +344,6 @@
         return error("rfc", !valor ? "Escribe el RFC." : patron.test(valor) ? "" :
           "El RFC de persona " + (moral ? "moral tiene 12" : "física tiene 13") + " caracteres: " + (moral ? "3" : "4") + " letras, fecha (AAMMDD) y homoclave.");
       }
-
-      $("ver").addEventListener("click", function () {
-        var ver = died.type === "password";
-        died.type = ver ? "text" : "password";
-        this.textContent = ver ? "Ocultar" : "Mostrar";
-        this.setAttribute("aria-pressed", String(ver));
-      });
 
       function simular(panel, alTerminar) {
         var etapas = panel.querySelectorAll(".ob__stages li");

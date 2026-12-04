@@ -186,19 +186,17 @@ function Panel({ title, lede, skip, children }: { title: string; lede?: string; 
 
 function Account({ initial }: { initial: 'login' | 'signup' }) {
   const { state, patchOnboarding } = useStore()
-  const [email, setEmail] = useState(state.onboarding.profile.email)
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState(initial === 'login' ? DEMO_USER.email : state.onboarding.profile.email)
   const [hint, setHint] = useState('')
   const [mode, setMode] = useState(initial)
   const type = useTyper()
   const login = mode === 'login'
 
   function continueAccount() {
-    if (!password.trim()) {
-      setHint('Escribe una contraseña para continuar.')
+    if (!email.trim()) {
+      setHint('Escribe un correo para continuar.')
       return
     }
-    setPassword('')
     setHint('')
     clearOnboardingQuery()
     if (login) {
@@ -265,26 +263,9 @@ function Account({ initial }: { initial: 'login' | 'signup' }) {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
-            <label className="entry-mail">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="5" y="11" width="14" height="9" rx="2" />
-                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-              </svg>
-              <input
-                type="password"
-                value={password}
-                autoComplete="off"
-                placeholder="Contraseña"
-                aria-label="Contraseña"
-                onChange={(event) => {
-                  setPassword(event.target.value)
-                  if (hint) setHint('')
-                }}
-              />
-            </label>
             {hint && <p className="field-hint">{hint}</p>}
             <button type="submit" className="entry-go" data-testid="account-next">
-              Continuar
+              {login ? 'Entrar a la demo' : 'Continuar'}
             </button>
           </form>
           <p className="entry-switch">
@@ -293,9 +274,10 @@ function Account({ initial }: { initial: 'login' | 'signup' }) {
               type="button"
               data-testid="gate-login"
               onClick={() => {
-                setPassword('')
+                const next = login ? 'signup' : 'login'
                 setHint('')
-                setMode(login ? 'signup' : 'login')
+                setMode(next)
+                if (next === 'login') setEmail(DEMO_USER.email)
               }}
             >
               {login ? 'Crea una' : 'Inicia sesión'}
@@ -466,9 +448,7 @@ function Company() {
 
 function Sat() {
   const { state, patchOnboarding } = useStore()
-  const [rfc, setRfc] = useState(state.onboarding.profile.rfc)
-  const [showDied, setShowDied] = useState(false)
-  const diedRef = useRef<HTMLInputElement>(null)
+  const [rfc, setRfc] = useState(state.onboarding.profile.rfc || DEMO_COMPANY.rfc)
   const [running, setRunning] = useState(false)
   const [beat, setBeat] = useState(0)
   const [hint, setHint] = useState('')
@@ -477,7 +457,7 @@ function Sat() {
   const received = state.invoices.filter((invoice) => invoice.direction === 'recibida').length
   const issued = state.invoices.filter((invoice) => invoice.direction === 'emitida').length
   const jobs: Job[] = [
-    { title: 'Conectar', state: 'conectando', detail: 'Entrando al SAT con el RFC. Simulación: la Contraseña DIED no se guarda ni se envía.' },
+    { title: 'Conectar', state: 'conectando', detail: 'Entrando al SAT con el RFC. Simulación: no se conecta.' },
     { title: 'Bajar facturas', state: 'descargando', detail: `100 CFDIs · ${received} recibidas · ${issued} emitidas` },
     { title: 'Verificar', state: 'verificando', detail: 'Vigencias, complementos y lo que todavía no cierra.' },
     {
@@ -515,7 +495,7 @@ function Sat() {
   return (
     <Panel
       title="Hola, bienvenido. Conectemos el SAT."
-      lede="Esto es una simulación. La contraseña no se envía al SAT."
+      lede="Esto es una simulación. No se conecta al SAT."
       skip={
         <button
           type="button"
@@ -533,8 +513,7 @@ function Sat() {
       {!running ? (
         <>
           <p className="sat-demo" role="note">
-            Demo: esta versión no se conecta al SAT y no sirve para datos reales. Es solo para construir. No escribas tu
-            contraseña real.
+            Demo: esta versión no se conecta al SAT y no sirve para datos reales. Es solo para construir.
           </p>
           <form
             className="pill-form"
@@ -547,31 +526,17 @@ function Sat() {
             RFC
             <input value={rfc} onChange={(event) => setRfc(event.target.value)} />
           </label>
-          <label className="field">
-            Contraseña DIED
-            <span className="pass">
-              <input
-                ref={diedRef}
-                type={showDied ? 'text' : 'password'}
-                defaultValue="padrino prueba"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label="Contraseña DIED"
-              />
-              <button type="button" aria-pressed={showDied} onClick={() => setShowDied((current) => !current)}>
-                {showDied ? 'Ocultar' : 'Mostrar'}
-              </button>
-            </span>
-          </label>
+          <div className="credential" role="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            <span>Credencial simulada · no se requiere en la demo</span>
+          </div>
           {hint && <p className="field-error">{hint}</p>}
-          <FillButton
-            onClick={() => {
-              if (diedRef.current) diedRef.current.value = 'padrino prueba'
-              type([{ write: setRfc, value: state.onboarding.profile.rfc || DEMO_COMPANY.rfc }])
-            }}
-          />
+          <FillButton onClick={() => type([{ write: setRfc, value: state.onboarding.profile.rfc || DEMO_COMPANY.rfc }])} />
           <button type="submit" className="btn primary" data-testid="sat-next">
-            Continuar
+            Conectar SAT (demo)
           </button>
           </form>
         </>
