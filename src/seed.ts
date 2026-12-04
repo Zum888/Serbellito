@@ -368,6 +368,8 @@ function build(): SeedData {
       formaPago: PUE_FORMAS[i % PUE_FORMAS.length],
     }))
     if (canceled) continue
+    const withPayment = customer.name === 'Abarrotes San Juan' ? i === 3 : customer.name === 'Cremería La Rosa' ? i === 5 || i === 11 : false
+    if (!withPayment) continue
     linkPaid(entry, {
       id: `mov-egen-${i}`,
       date: addDays(entry.issueDate, 5),

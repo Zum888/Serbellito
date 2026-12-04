@@ -513,15 +513,28 @@ function PartyDetail({ rfc }: { rfc: string }) {
           </div>
         </div>
         <div className="tabs party-tabs">
-          <button type="button" className={tab === 'facturas' ? 'on' : ''} onClick={() => setTab('facturas')}>
+          <button
+            type="button"
+            className={tab === 'facturas' ? 'on' : ''}
+            onClick={() => {
+              setTab('facturas')
+              document.getElementById('party-facturas')?.scrollIntoView({ block: 'start' })
+            }}
+          >
             Facturas
           </button>
-          <button type="button" className={tab === 'movimientos' ? 'on' : ''} onClick={() => setTab('movimientos')}>
+          <button
+            type="button"
+            className={tab === 'movimientos' ? 'on' : ''}
+            onClick={() => {
+              setTab('movimientos')
+              document.getElementById('party-movimientos')?.scrollIntoView({ block: 'start' })
+            }}
+          >
             Movimientos bancarios
           </button>
         </div>
-        {tab === 'facturas' ? (
-          <section>
+        <section id="party-facturas">
             <div className="party-bar">
               <h2>Facturas ({shownInvoices.length})</h2>
               <div className="party-controls">
@@ -618,8 +631,7 @@ function PartyDetail({ rfc }: { rfc: string }) {
               </div>
             )}
           </section>
-        ) : (
-          <section>
+          <section id="party-movimientos">
             <div className="party-bar">
               <h2>Movimientos bancarios ({moveRows.length})</h2>
               <div className="party-controls">
@@ -684,7 +696,6 @@ function PartyDetail({ rfc }: { rfc: string }) {
               </div>
             )}
           </section>
-        )}
       </div>
       {panelId && (
         <InvoiceDetail
