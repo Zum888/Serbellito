@@ -5,7 +5,8 @@ import { useStore } from './store'
 import { Bancos } from './ui/bancos'
 import { Categorias } from './ui/categorias'
 import { Facturas } from './ui/facturas'
-import { IconBank, IconCategories, IconFile, IconHome, IconMenu, IconPanel, IconPeople } from './ui/icons'
+import { IconBank, IconCategories, IconChart, IconFile, IconHome, IconMenu, IconPanel, IconPeople } from './ui/icons'
+import { Graficas } from './ui/graficas'
 import { Personas } from './ui/personas'
 import { AttentionList, AttentionRail, Inicio, ReconcilePanel } from './ui/inicio'
 import { MatchPanel } from './ui/match'
@@ -40,7 +41,7 @@ export function App() {
     else if (item.invoiceId) openDetail({ type: 'invoice', id: item.invoiceId })
   }
 
-  function go(route: 'inicio' | 'bancos' | 'facturas' | 'categorias' | 'personas') {
+  function go(route: 'inicio' | 'bancos' | 'facturas' | 'personas' | 'categorias' | 'graficas') {
     setMenu(false)
     navigate(route)
   }
@@ -75,13 +76,17 @@ export function App() {
             <IconFile />
             <span>Facturas SAT</span>
           </button>
+          <button type="button" className={state.route === 'personas' ? 'nav on' : 'nav'} onClick={() => go('personas')}>
+            <IconPeople />
+            <span>Directorio</span>
+          </button>
           <button type="button" className={state.route === 'categorias' ? 'nav on' : 'nav'} onClick={() => go('categorias')}>
             <IconCategories />
             <span>Categorías</span>
           </button>
-          <button type="button" className={state.route === 'personas' ? 'nav on' : 'nav'} onClick={() => go('personas')}>
-            <IconPeople />
-            <span>Directorio</span>
+          <button type="button" className={state.route === 'graficas' ? 'nav on' : 'nav'} onClick={() => go('graficas')}>
+            <IconChart />
+            <span>Gráficas</span>
           </button>
         </nav>
         <button type="button" className="reset" onClick={() => setConfirmReset(true)}>
@@ -110,6 +115,7 @@ export function App() {
           {state.route === 'facturas' && <Facturas />}
           {state.route === 'categorias' && <Categorias />}
           {state.route === 'personas' && <Personas />}
+          {state.route === 'graficas' && <Graficas />}
         </div>
         {state.route === 'inicio' && (
           <aside className="rail">{state.reconcileId ? <ReconcilePanel key={state.reconcileId} /> : <AttentionRail onOpen={openItem} />}</aside>

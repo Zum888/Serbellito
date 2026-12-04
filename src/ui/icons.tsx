@@ -74,6 +74,15 @@ export function IconPeople() {
   )
 }
 
+export function IconChart() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 19h16" />
+      <path d="M7 16V11M12 16V7M17 16v-6" />
+    </svg>
+  )
+}
+
 export function IconPanel() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">

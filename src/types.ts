@@ -93,7 +93,7 @@ export type Complemento = {
   amount: number
 }
 
-export type RouteName = 'inicio' | 'bancos' | 'facturas' | 'categorias' | 'personas'
+export type RouteName = 'inicio' | 'bancos' | 'facturas' | 'categorias' | 'personas' | 'graficas'
 
 export type Detail = { type: 'invoice' | 'movement' | 'party'; id: string }
 
