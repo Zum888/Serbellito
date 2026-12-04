@@ -233,7 +233,7 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .chart-menu { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 13px; max-width: 240px; }
 .chart-row { display: grid; gap: 16px; margin-bottom: 16px; }
 .chart-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.chart-row.two { grid-template-columns: 1.15fr 0.95fr; }
+.chart-row.two { grid-template-columns: 1.2fr 0.9fr; align-items: stretch; }
 .chart-card { min-width: 0; display: flex; flex-direction: column; padding: 18px 18px 16px; border: 1px solid rgba(44, 42, 39, 0.06); border-radius: 16px; background: #fffefc; box-shadow: 0 14px 36px rgba(44, 42, 39, 0.08); }
 .chart-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .chart-head h2 { flex: 1; min-width: 0; }
@@ -254,11 +254,11 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .chart-svg text { fill: #b7aea4; stroke: none; font-size: 11px; font-family: var(--sans); }
 .donut-row, .split-row { display: flex; align-items: center; gap: 22px; min-height: 0; flex: 1; }
 .donut { position: relative; width: 148px; flex: none; }
-.donut.sum { width: 170px; }
+.donut.sum { width: 190px; }
 .donut-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .donut-label strong { font-family: var(--serif); font-size: 28px; font-weight: 560; line-height: 1; letter-spacing: -0.03em; }
 .donut.percent .donut-label strong { font-size: 32px; }
-.donut.sum .donut-label strong { font-size: 16px; }
+.donut.sum .donut-label strong { font-size: 22px; }
 .donut-label span { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .donut-track, .donut-value { fill: none; stroke-width: 16; stroke-linecap: round; }
 .donut-track { stroke: #f1eeea; }
@@ -268,20 +268,19 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .donut-copy b { margin-left: auto; color: var(--text); font-weight: 650; }
 .donut-copy i { width: 8px; height: 8px; border-radius: 99px; display: inline-block; flex: none; }
 .donut-copy .total { padding-top: 6px; border-top: 1px solid #e6e1da; color: var(--text); }
-.slice-list, .rank-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.slice-list li { display: grid; grid-template-columns: 28px minmax(68px, 0.8fr) 38px minmax(88px, 1.5fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.slice-list, .rank-list { list-style: none; margin: 0; padding: 4px 0 0; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.slice-list li { display: grid; grid-template-columns: 28px minmax(84px, 1fr) 40px minmax(120px, 1.35fr) minmax(96px, auto); gap: 12px; align-items: center; font-size: 14px; min-height: 32px; }
 .slice-ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; }
-.slice-name, .rank-line strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slice-name, .rank-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .slice-pct { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-.slice-list i, .rank-list i { display: block; height: 8px; background: #f1eeea; border-radius: 99px; }
-.slice-list b, .rank-list b { display: block; height: 8px; border-radius: 99px; }
-.slice-list em, .rank-line em { font-style: normal; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chart-switch { display: flex; gap: 6px; margin: 2px 0 10px; }
-.chart-switch button { height: 30px; padding: 0 12px; border-radius: 999px; color: var(--muted); }
+.slice-list i, .rank-list i { display: block; height: 6px; background: #f1eeea; border-radius: 99px; overflow: hidden; }
+.slice-list b, .rank-list b { display: block; height: 6px; border-radius: 99px; }
+.slice-list em, .rank-list em { font-style: normal; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.chart-switch { display: inline-flex; gap: 4px; margin: 0 0 14px; padding: 4px; border-radius: 999px; background: #f6f3ee; }
+.chart-switch button { height: 32px; padding: 0 14px; border-radius: 999px; color: var(--muted); font-weight: 650; }
 .chart-switch button.on { background: #e7f1fb; color: #3b8be6; }
-.rank-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: center; }
+.rank-list li { display: grid; grid-template-columns: 28px minmax(88px, 1.15fr) minmax(72px, 1fr) minmax(96px, auto); gap: 12px; align-items: center; min-height: 36px; }
 .rank { width: 28px; height: 24px; border-radius: 999px; display: grid; place-items: center; background: #e7f1fb; color: #3b8be6; font-size: 13px; font-weight: 700; }
-.rank-line { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .rank-list b { background: #3ead69; }
 .page-head, .head-actions, .modal-actions, .doc-actions, .foot-actions { display: flex; gap: 12px; align-items: center; }
 .page-head { justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
@@ -305,11 +304,27 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .invoice-panel .sat-move { padding: 8px 12px; }
 .invoice-panel .sat-tags { margin-top: 4px; }
 .invoice-panel .sat-grid dd { font-size: 14.5px; }
+.sat-reconcile {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #e6e0d8;
+  border-radius: 12px;
+  background: #fffefc;
+  box-shadow: 0 8px 18px rgba(44, 42, 39, 0.05);
+}
+.sat-reconcile .sat-picked { flex: 1; min-width: 0; }
+.sat-reconcile .sat-go { flex: none; height: 36px; white-space: nowrap; }
 .panel-foot {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
   padding: 8px 22px 12px;
   border-top: 1px solid var(--line);
   background: #fff;

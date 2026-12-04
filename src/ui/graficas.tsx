@@ -20,7 +20,7 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
 const BLUE = '#3B8BE6'
 const GREEN = '#3ead69'
 const CLAY = '#c4786a'
-const SLICES = [BLUE, GREEN, CLAY, '#c4a574', '#8aa0b2']
+const SLICES = ['#3B8BE6', '#5BA0EC', '#7BB4F1', '#A4CDF6', '#C9E2FA']
 
 function monthKey(iso: string): string {
   return iso.slice(0, 7)
@@ -331,13 +331,9 @@ export function Graficas() {
               {shown.map((row, index) => (
                 <li key={row.name}>
                   <span className="rank">{index + 1}</span>
-                  <div>
-                    <div className="rank-line">
-                      <strong title={row.name}>{row.name}</strong>
-                      <em>{money(row.amount)}</em>
-                    </div>
-                    <i aria-hidden="true"><b style={{ width: `${Math.max(4, (row.amount / leaderMax) * 100)}%` }} /></i>
-                  </div>
+                  <strong title={row.name}>{row.name}</strong>
+                  <i aria-hidden="true"><b style={{ width: `${Math.max(8, (row.amount / leaderMax) * 100)}%` }} /></i>
+                  <em>{money(row.amount)}</em>
                 </li>
               ))}
             </ol>
@@ -496,7 +492,7 @@ function Slices({ rows, total }: { rows: { name: string; amount: number }[]; tot
         const sweep = (row.amount / total) * 360
         const length = ring * (row.amount / total)
         const node = (
-          <circle key={row.name} cx="60" cy="60" r={radius} fill="none" stroke={SLICES[index % SLICES.length]} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${Math.max(length * 0.72, length - 8)} ${ring}`} transform={`rotate(${angle} 60 60)`} />
+          <circle key={row.name} cx="60" cy="60" r={radius} fill="none" stroke={SLICES[index % SLICES.length]} strokeWidth="18" strokeLinecap="butt" strokeDasharray={`${Math.max(length - 3, length * 0.86)} ${ring}`} transform={`rotate(${angle} 60 60)`} />
         )
         angle += sweep
         return node

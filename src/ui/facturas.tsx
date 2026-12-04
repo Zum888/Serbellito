@@ -779,6 +779,16 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
             })}
           </ul>
         )}
+        {!hasComplement && available.length > 0 && panel && pending > 0 && (
+          <div className="sat-reconcile">
+            <SelectionSummary selected={selectedSum} pending={pending} />
+            {canGo && (
+              <button type="button" className="btn sat-go" onClick={applyChosen}>
+                {actionLabel}
+              </button>
+            )}
+          </div>
+        )}
         {!hasComplement && available.length > 0 && (
           <ul className="sat-moves">
             {available.map((movement) => {
@@ -830,30 +840,11 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
       </section>
       )}
     </div>
-    {panel && !cancelled && !hasComplement && pending > 0 && (
+    {panel && onNext && (
       <div className="panel-foot">
-        <SelectionSummary selected={selectedSum} pending={pending} />
-        <div className="panel-foot-actions">
-          {canGo && (
-            <button type="button" className="btn sat-go" onClick={applyChosen}>
-              {actionLabel}
-            </button>
-          )}
-          {onNext && (
-            <button type="button" className="panel-next" onClick={onNext}>
-              Siguiente por conciliar ›
-            </button>
-          )}
-        </div>
-      </div>
-    )}
-    {panel && (hasComplement || pending <= 0) && onNext && (
-      <div className="panel-foot">
-        <div className="panel-foot-actions">
-          <button type="button" className="panel-next" onClick={onNext}>
-            Siguiente por conciliar ›
-          </button>
-        </div>
+        <button type="button" className="panel-next" onClick={onNext}>
+          Siguiente por conciliar ›
+        </button>
       </div>
     )}
     </div>
