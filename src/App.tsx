@@ -10,7 +10,7 @@ import { Graficas } from './ui/graficas'
 import { Personas } from './ui/personas'
 import { AttentionList, AttentionRail, Inicio, ReconcilePanel } from './ui/inicio'
 import { MatchPanel } from './ui/match'
-import { Onboarding, onboardingQuery } from './ui/onboarding'
+import { Onboarding, loginQuery, onboardingQuery } from './ui/onboarding'
 import { UploadDialog } from './ui/upload'
 import type { AttentionItem } from './types'
 
@@ -51,7 +51,11 @@ export function App() {
     navigate(route)
   }
 
-  if (onboardingQuery() || state.onboarding.step !== 'done') return <Onboarding />
+  if (loginQuery() || onboardingQuery() || (state.onboarding.step !== 'done' && state.onboarding.step !== 'gate')) return <Onboarding />
+  if (state.onboarding.step !== 'done') {
+    window.location.replace('/')
+    return null
+  }
 
   return (
     <div className={`shell${state.reconcileId ? ' reconciling' : ''}${matching ? ' matching' : ''}${state.sidebarCollapsed ? ' is-collapsed' : ''}`}>
@@ -158,8 +162,7 @@ export function App() {
                 className="btn primary"
                 onClick={() => {
                   reset()
-                  setConfirmReset(false)
-                  setSheet(false)
+                  window.location.assign('/')
                 }}
               >
                 Reiniciar

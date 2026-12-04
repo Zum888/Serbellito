@@ -21,6 +21,10 @@ export function onboardingQuery(): boolean {
   return new URLSearchParams(window.location.search).get('onboarding') === '1'
 }
 
+export function loginQuery(): boolean {
+  return new URLSearchParams(window.location.search).get('login') === '1'
+}
+
 const DEMO_USER = {
   name: 'Padrinazo',
   email: 'padrinazo@demo.com',
@@ -92,9 +96,10 @@ function phoneValid(value: string) {
 }
 
 function clearOnboardingQuery() {
-  if (!onboardingQuery()) return
   const url = new URL(window.location.href)
+  if (!url.searchParams.has('onboarding') && !url.searchParams.has('login')) return
   url.searchParams.delete('onboarding')
+  url.searchParams.delete('login')
   const next = `${url.pathname}${url.search}${url.hash}`
   window.history.replaceState(null, '', next || '/')
 }
@@ -103,9 +108,10 @@ export function Onboarding() {
   const { state } = useStore()
   const stored = state.onboarding.step
   const forced = onboardingQuery()
+  const login = loginQuery()
   const step: Stage = forced || stored === 'done' ? 'gate' : stored
-  const [door, setDoor] = useState<'login' | 'signup' | null>(null)
-  if (!forced && stored === 'gate' && !door) return <Landing onEnter={setDoor} />
+  const [door, setDoor] = useState<'login' | 'signup' | null>(login ? 'login' : null)
+  if (!forced && !login && stored === 'gate' && !door) return <Landing onEnter={setDoor} />
   if (step === 'gate' || step === 'account') return <Account initial={door === 'login' ? 'login' : 'signup'} />
   return <Flow step={step} />
 }

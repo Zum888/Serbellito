@@ -27,7 +27,8 @@ class Boundary extends Component<{ children: ReactNode }, { error: string | null
             className="btn primary"
             onClick={() => {
               localStorage.removeItem('serbellito.demo.v1')
-              window.location.reload()
+              localStorage.removeItem('serbellito.demo.v2')
+              window.location.assign('/')
             }}
           >
             Reiniciar demo

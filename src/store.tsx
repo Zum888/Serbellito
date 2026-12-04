@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { DEMO_CATEGORY_NODES, categoryNode, subtreeIds } from './categories'
-import { CATEGORIES, EXAMPLE_RULES, selectedAccountId } from './catalog'
+import { CATEGORIES, COMPANY, EXAMPLE_RULES, selectedAccountId } from './catalog'
 import { interpret } from './chat'
 import { complementoForPayment, fingerprint, guidedOrder, listStatus, movementRemaining, paymentsWithoutInvoice, unreconciledPartyPayments } from './domain'
 import { todayIso, uid } from './format'
@@ -195,7 +195,37 @@ function freshState(): AppState {
   }
 }
 
+function openFromListo(state: AppState): AppState {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('listo') !== '1') return state
+  params.delete('listo')
+  const query = params.toString()
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`)
+  return {
+    ...state,
+    route: 'inicio',
+    detail: null,
+    detailBack: null,
+    reconcileId: null,
+    guided: null,
+    onboarding: {
+      ...state.onboarding,
+      step: 'done',
+      profile: {
+        ...state.onboarding.profile,
+        name: COMPANY.user,
+        email: 'padrinazo@demo.com',
+        phone: '33 0000 0000',
+      },
+    },
+  }
+}
+
 function loadState(): AppState {
+  return openFromListo(readStoredState())
+}
+
+function readStoredState(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return freshState()

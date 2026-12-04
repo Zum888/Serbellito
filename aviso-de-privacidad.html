@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aviso de privacidad — Serbell</title>
+  <meta name="description" content="Aviso de privacidad de Serbell (borrador pendiente de revisión legal).">
+  <meta name="theme-color" content="#F3F4FA">
+  <link rel="icon" href="assets/images/serbell-logo.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="nav__brand" href="index.html" aria-label="Serbell, inicio">
+      <img src="assets/images/serbell-logo.svg" alt="Serbell" width="165" height="30">
+    </a>
+    <a class="nav__login" href="app.html?login=1">
+      Iniciar sesión
+      <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+    </a>
+  </header>
+
+  <main class="legal" aria-labelledby="legal-title">
+    <h1 class="section-title" id="legal-title">Aviso de privacidad</h1>
+    <!-- PENDIENTE: texto sujeto a revisión legal; completar los datos entre corchetes antes de publicar. -->
+    <p class="legal__draft"><strong>Borrador pendiente de revisión legal.</strong> Los datos entre corchetes deben completarse antes de publicar. Última actualización: [Fecha].</p>
+
+    <h2>Responsable</h2>
+    <p>[Razón social] (“Serbell”), con domicilio en [Domicilio], es responsable del tratamiento de los datos personales que nos proporciones, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.</p>
+
+    <h2>Datos que se recaban</h2>
+    <ul>
+      <li>Identificación y contacto: nombre, correo electrónico y teléfono.</li>
+      <li>Datos fiscales: RFC y razón social.</li>
+      <li>Información de facturas y movimientos bancarios que decidas consultar o cargar en la plataforma.</li>
+    </ul>
+    <p>[Confirmar la lista definitiva de datos y si se trata algún dato sensible.]</p>
+
+    <h2>Finalidades</h2>
+    <p>Usamos tus datos para crear y administrar tu cuenta, prestar el servicio de consulta de facturas y conciliación de movimientos bancarios, y atender tus solicitudes.</p>
+    <p>[Describir finalidades secundarias, si las hay, y cómo negarse a ellas.]</p>
+
+    <h2>Derechos ARCO</h2>
+    <p>Puedes solicitar el acceso, rectificación, cancelación u oposición al tratamiento de tus datos, así como revocar tu consentimiento, escribiendo a [Correo de contacto]. Incluye tu nombre, un medio para responderte, una identificación y la descripción de tu solicitud.</p>
+    <p>[Confirmar procedimiento y plazos de respuesta.]</p>
+
+    <h2>Cambios a este aviso</h2>
+    <p>Cualquier cambio a este aviso de privacidad se publicará en esta página.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__top">
+      <img src="assets/images/serbell-logo.svg" alt="Serbell" width="132" height="24" loading="lazy">
+      <p class="footer__text">Consulta tus facturas del SAT y concilia tus movimientos bancarios. No es un ERP ni sustituye al SAT ni a tu contador.</p>
+      <a class="nav__login" href="app.html?login=1">
+        Iniciar sesión
+        <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+      </a>
+    </div>
+    <div class="footer__bottom">
+      <nav class="footer__links" aria-label="Información legal y contacto">
+        <a href="aviso-de-privacidad.html" aria-current="page">Aviso de privacidad</a>
+        <!-- PENDIENTE: URL de destino de "Términos y condiciones" por definir. -->
+        <a href="#" data-destino-pendiente>Términos y condiciones</a>
+        <!-- PENDIENTE: URL de destino de "Contacto" por definir. -->
+        <a href="#" data-destino-pendiente>Contacto</a>
+      </nav>
+      <small>© 2026 Serbell</small>
+    </div>
+    <p class="footer__legal">La demostración usa datos ficticios. Serbell no está afiliado al SAT ni lo representa.</p>
+  </footer>
+</body>
+</html>
