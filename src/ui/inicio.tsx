@@ -39,13 +39,15 @@ export function AttentionList({ items, onOpen }: { items: AttentionItem[]; onOpe
   )
 }
 
-export function AttentionRail({ onOpen }: { onOpen: (item: AttentionItem) => void }) {
+export function AttentionRail({ onOpen, onStart }: { onOpen: (item: AttentionItem) => void; onStart: () => void }) {
   const { state, toggleAttention } = useStore()
   const items = attentionItems(state)
   const shown = state.attentionExpanded ? items : items.slice(0, 3)
   return (
     <div className="rail-inner">
-      <h2>Necesita tu atención</h2>
+      <button type="button" className="rail-title" onClick={onStart}>
+        Necesita tu atención
+      </button>
       <AttentionList items={shown} onOpen={onOpen} />
       {items.length > 3 && (
         <button type="button" className="btn quiet" onClick={toggleAttention}>

@@ -15,7 +15,7 @@ import { UploadDialog } from './ui/upload'
 import type { AttentionItem } from './types'
 
 export function App() {
-  const { state, toggleSidebar, navigate, openReconcile, openDetail, pdf, closePdf, reset } = useStore()
+  const { state, toggleSidebar, navigate, openAttention, pdf, closePdf, reset } = useStore()
   const [menu, setMenu] = useState(false)
   const [sheet, setSheet] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -37,8 +37,13 @@ export function App() {
   function openItem(item: AttentionItem) {
     setSheet(false)
     setMenu(false)
-    if (item.kind === 'reconcile' && item.movementId) openReconcile(item.movementId)
-    else if (item.invoiceId) openDetail({ type: 'invoice', id: item.invoiceId })
+    openAttention(item)
+  }
+
+  function startAttention() {
+    setSheet(false)
+    setMenu(false)
+    openAttention()
   }
 
   function go(route: 'inicio' | 'bancos' | 'facturas' | 'personas' | 'categorias' | 'graficas') {
@@ -106,7 +111,7 @@ export function App() {
                 <div className="demo-flag">Empresa de demostración</div>
               </div>
             </div>
-            <button type="button" className="att-launch" data-testid="mobile-attention" onClick={() => setSheet(true)}>
+            <button type="button" className="att-launch" data-testid="mobile-attention" onClick={startAttention}>
               Necesita tu atención · {items.length}
             </button>
           </header>
@@ -118,7 +123,7 @@ export function App() {
           {state.route === 'graficas' && <Graficas />}
         </div>
         {state.route === 'inicio' && (
-          <aside className="rail">{state.reconcileId ? <ReconcilePanel key={state.reconcileId} /> : <AttentionRail onOpen={openItem} />}</aside>
+          <aside className="rail">{state.reconcileId ? <ReconcilePanel key={state.reconcileId} /> : <AttentionRail onOpen={openItem} onStart={startAttention} />}</aside>
         )}
         {matching && (
           <aside className="rail">
@@ -129,7 +134,9 @@ export function App() {
       {sheet && (
         <div className="modal-back" onClick={() => setSheet(false)}>
           <div className="sheet" role="dialog" aria-label="Necesita tu atención" onClick={(event) => event.stopPropagation()}>
-            <h2>Necesita tu atención · {items.length}</h2>
+            <button type="button" className="rail-title" onClick={startAttention}>
+              Necesita tu atención · {items.length}
+            </button>
             <AttentionList items={items} onOpen={openItem} />
             <button type="button" className="btn quiet" onClick={() => setSheet(false)}>
               Cerrar

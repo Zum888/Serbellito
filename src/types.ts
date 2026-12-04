@@ -206,6 +206,13 @@ export type OnboardingState = {
   profile: OnboardingProfile
 }
 
+export type AttentionRun = {
+  place: 'facturas' | 'bancos'
+  status: string
+  total: number
+  focusId: string | null
+}
+
 export type AppState = {
   version: 2
   onboarding: OnboardingState
@@ -230,6 +237,7 @@ export type AppState = {
   bankFilters: BankFilters
   invoiceTab: InvoiceTab
   invoiceFilters: InvoiceFilters
+  attentionRun: AttentionRun | null
 }
 
 export type AttentionItem = {

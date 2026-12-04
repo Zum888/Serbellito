@@ -95,7 +95,7 @@ function needsReconcile(invoice: Invoice, movements: Parameters<typeof listStatu
 }
 
 export function Facturas() {
-  const { state, setInvoiceTab, setInvoiceFilters } = useStore()
+  const { state, setInvoiceTab, setInvoiceFilters, clearAttentionRun, navigate } = useStore()
   const guided = state.guided
   const freshIds = new Set(guided?.phase === 'running' ? guided.order.slice(Math.max(0, guided.step - 8), guided.step) : [])
   const [more, setMore] = useState(false)
@@ -106,6 +106,12 @@ export function Facturas() {
     if (!panelId) return
     document.querySelector(`[data-guided-id="${panelId}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [panelId])
+  useEffect(() => {
+    const current = state.attentionRun
+    if (!current || current.place !== 'facturas' || !current.focusId) return
+    if (state.invoiceFilters.estado !== current.status) return
+    setPanelId(current.focusId)
+  }, [state.attentionRun, state.invoiceFilters.estado])
   if (state.detail?.type === 'invoice') return <InvoiceDetail id={state.detail.id} />
 
   const parties = partiesFor(state.invoices, state.invoiceTab)
@@ -127,11 +133,20 @@ export function Facturas() {
   const extra = Boolean(filters.party !== 'todas' || filters.vigencia !== 'todas' || filters.pago !== 'todas' || filters.complemento !== 'todas')
   const allPicked = rows.length > 0 && rows.every((invoice) => picked.includes(invoice.id))
   const compact = Boolean(panelId)
+  const run = state.attentionRun?.place === 'facturas' && state.attentionRun.status === filters.estado ? state.attentionRun : null
   const panelIndex = rows.findIndex((invoice) => invoice.id === panelId)
   const nextPending = panelId
-    ? rows.find((invoice, index) => index > panelIndex && needsReconcile(invoice, state.movements, state.applications)) ??
-      rows.find((invoice) => invoice.id !== panelId && needsReconcile(invoice, state.movements, state.applications))
+    ? run
+      ? panelIndex === -1
+        ? rows[0]
+        : rows[panelIndex + 1]
+      : rows.find((invoice, index) => index > panelIndex && needsReconcile(invoice, state.movements, state.applications)) ??
+        rows.find((invoice) => invoice.id !== panelId && needsReconcile(invoice, state.movements, state.applications))
     : undefined
+  const queueDone = Boolean(run) && rows.length === 0
+  const queuePosition = run
+    ? Math.min(run.total, Math.max(1, (panelIndex >= 0 ? run.total - rows.length + panelIndex + 1 : run.total - rows.length) || 1))
+    : 0
 
   function togglePick(id: string) {
     setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
@@ -269,7 +284,29 @@ export function Facturas() {
           Relacionando con el banco · {state.guided.step} de {state.guided.order.length}
         </p>
       )}
-      {rows.length === 0 ? (
+      {run && !queueDone && (
+        <div className="queue-bar">
+          <span>Conciliando pendientes: {queuePosition} de {run.total}</span>
+          <button
+            type="button"
+            aria-label="Quitar filtro"
+            onClick={() => {
+              clearAttentionRun()
+              setPanelId(null)
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {queueDone ? (
+        <div className="queue-done">
+          <p>Todo conciliado</p>
+          <button type="button" onClick={() => navigate('inicio')}>
+            Volver a Inicio
+          </button>
+        </div>
+      ) : rows.length === 0 ? (
         <div className="empty">
           <p>Ninguna factura coincide con estos filtros.</p>
           <button type="button" className="btn quiet" onClick={() => setInvoiceFilters(EMPTY_INVOICE_FILTERS)}>
@@ -487,12 +524,14 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
   const pending = pendingBalance(invoice, state.applications)
   const status = paymentStatus(invoice, state.applications)
   const available = unreconciledPartyPayments(invoice, state.movements, state.applications)
-  const suggestion = exactPaymentIds(
+  const exact = exactPaymentIds(
     [...available]
       .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
       .map((movement) => ({ id: movement.id, amount: movementRemaining(movement, state.applications) })),
     pending,
   )
+  const hinted = available.filter((movement) => movement.suggestionIds.includes(invoice.id)).map((movement) => movement.id)
+  const suggestion = exact.length ? exact : hinted
   const chosen = (picked ?? suggestion).filter((movementId) => available.some((movement) => movement.id === movementId))
   const selectedSum = chosen.reduce((sum, movementId) => {
     const movement = available.find((item) => item.id === movementId)

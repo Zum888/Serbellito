@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { DEMO_CATEGORY_NODES, categoryNode, subtreeIds } from './categories'
 import { CATEGORIES, EXAMPLE_RULES, selectedAccountId } from './catalog'
 import { interpret } from './chat'
-import { complementoForPayment, fingerprint, guidedOrder, movementRemaining } from './domain'
+import { complementoForPayment, fingerprint, guidedOrder, listStatus, movementRemaining, paymentsWithoutInvoice, unreconciledPartyPayments } from './domain'
 import { todayIso, uid } from './format'
 import { SEED } from './seed'
 import type {
@@ -17,6 +17,8 @@ import type {
   ChatMessage,
   CustomCategory,
   Detail,
+  AttentionItem,
+  AttentionRun,
   InvoiceFilters,
   InvoiceTab,
   Movement,
@@ -169,6 +171,7 @@ function freshState(): AppState {
     bankFilters: EMPTY_BANK_FILTERS,
     invoiceTab: 'todas',
     invoiceFilters: EMPTY_INVOICE_FILTERS,
+    attentionRun: null,
   }
 }
 
@@ -202,6 +205,7 @@ function loadState(): AppState {
     }
     if (!Array.isArray(parsed.partyProfiles)) parsed.partyProfiles = []
     if (!Array.isArray(parsed.nicknames)) parsed.nicknames = []
+    parsed.attentionRun = null
     parsed.onboarding = normalizeOnboarding(parsed.onboarding)
     parsed.messages = []
     parsed.guided = null
@@ -254,6 +258,8 @@ type Action =
   | { type: 'guided-arm'; order: string[] }
   | { type: 'guided-advance' }
   | { type: 'onboarding'; patch: Partial<Omit<OnboardingState, 'profile'>> & { profile?: Partial<OnboardingProfile> } }
+  | { type: 'start-attention'; run: AttentionRun; invoiceFilters?: InvoiceFilters; bankFilters?: BankFilters; detail: Detail | null }
+  | { type: 'clear-attention-run' }
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -267,8 +273,38 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, messages: state.messages.map((message) => (message.id === action.id ? action.message : message)) }
     case 'toggle-sidebar':
       return { ...state, sidebarCollapsed: !state.sidebarCollapsed }
-    case 'navigate':
-      return { ...state, route: action.route, detail: null, detailBack: null, reconcileId: action.route === 'inicio' ? state.reconcileId : null }
+    case 'navigate': {
+      const keep = (action.route === 'facturas' && state.attentionRun?.place === 'facturas') || (action.route === 'bancos' && state.attentionRun?.place === 'bancos')
+      return {
+        ...state,
+        route: action.route,
+        detail: null,
+        detailBack: null,
+        reconcileId: action.route === 'inicio' ? state.reconcileId : null,
+        attentionRun: keep ? state.attentionRun : null,
+        invoiceFilters: !keep && state.attentionRun?.place === 'facturas' ? { ...state.invoiceFilters, estado: 'todas' } : state.invoiceFilters,
+      }
+    }
+    case 'start-attention':
+      return {
+        ...state,
+        attentionRun: action.run,
+        route: action.run.place,
+        reconcileId: null,
+        detail: action.detail,
+        detailBack: null,
+        invoiceTab: action.run.place === 'facturas' ? 'todas' : state.invoiceTab,
+        invoiceFilters: action.invoiceFilters ?? state.invoiceFilters,
+        bankFilters: action.bankFilters ?? state.bankFilters,
+      }
+    case 'clear-attention-run':
+      return {
+        ...state,
+        attentionRun: null,
+        detail: state.attentionRun?.place === 'bancos' ? null : state.detail,
+        invoiceFilters: state.attentionRun?.place === 'facturas' ? { ...state.invoiceFilters, estado: 'todas' } : state.invoiceFilters,
+        bankFilters: state.attentionRun?.place === 'bancos' ? { ...state.bankFilters, reconciliation: 'todas' } : state.bankFilters,
+      }
     case 'open-detail':
       return {
         ...state,
@@ -557,6 +593,61 @@ function reducer(state: AppState, action: Action): AppState {
   }
 }
 
+function openAttention(state: AppState, dispatch: (action: Action) => void, item?: AttentionItem) {
+  const canReconcile = (invoice: AppState['invoices'][number]) =>
+    pendingBalance(invoice, state.applications) > 0 &&
+    invoice.complemento !== 'recibido' &&
+    !state.complementos.some((doc) => doc.invoiceId === invoice.id) &&
+    unreconciledPartyPayments(invoice, state.movements, state.applications).length > 0
+  const matching = (status: string) => state.invoices.filter((invoice) => listStatus(invoice, state.movements, state.applications) === status)
+  const unbilled = paymentsWithoutInvoice(state.movements, state.applications).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+  const goInvoices = (status: 'por_confirmar' | 'sin_vincular' | 'sin_complemento', focusId?: string) => {
+    const list = matching(status)
+    const ready = list.find((invoice) => canReconcile(invoice))
+    const focus = focusId && list.some((invoice) => invoice.id === focusId) ? focusId : ready?.id ?? list[0]?.id ?? null
+    dispatch({
+      type: 'start-attention',
+      run: { place: 'facturas', status, total: list.length, focusId: focus },
+      invoiceFilters: { ...EMPTY_INVOICE_FILTERS, estado: status },
+      detail: null,
+    })
+  }
+  const goBanks = () => {
+    const first = unbilled[0]
+    dispatch({
+      type: 'start-attention',
+      run: { place: 'bancos', status: 'sin_factura', total: unbilled.length, focusId: first?.id ?? null },
+      bankFilters: { ...EMPTY_BANK_FILTERS, account: first?.accountId ?? selectedAccountId(state.bankFilters.account), reconciliation: 'sin_factura' },
+      detail: first ? { type: 'movement', id: first.id } : null,
+    })
+  }
+  if (!item) {
+    for (const status of ['por_confirmar', 'sin_vincular', 'sin_complemento'] as const) {
+      if (matching(status).length) {
+        goInvoices(status)
+        return
+      }
+    }
+    if (unbilled.length) goBanks()
+    return
+  }
+  const movement = item.movementId ? state.movements.find((entry) => entry.id === item.movementId) : undefined
+  const suggested = (movement?.suggestionIds ?? [])
+    .map((id) => state.invoices.find((invoice) => invoice.id === id))
+    .filter((invoice): invoice is AppState['invoices'][number] => Boolean(invoice))
+  const invoiceId = item.invoiceId ?? suggested.find((invoice) => canReconcile(invoice))?.id ?? suggested[0]?.id
+  if (!invoiceId) {
+    if (unbilled.length) goBanks()
+    else goInvoices('por_confirmar')
+    return
+  }
+  const invoice = state.invoices.find((entry) => entry.id === invoiceId)
+  const status = invoice ? listStatus(invoice, state.movements, state.applications) : 'por_confirmar'
+  if (status === 'por_confirmar' || status === 'sin_vincular' || status === 'sin_complemento') goInvoices(status, invoiceId)
+  else if (unbilled.length) goBanks()
+  else goInvoices('por_confirmar')
+}
+
 type PdfView = { url: string; filename: string; title: string }
 
 type StoreValue = {
@@ -575,6 +666,8 @@ type StoreValue = {
   setInvoiceFilters: (filters: InvoiceFilters) => void
   setInvoiceTab: (tab: InvoiceTab) => void
   toggleAttention: () => void
+  openAttention: (item?: AttentionItem) => void
+  clearAttentionRun: () => void
   setCategory: (movementId: string, category: Category, always?: { rfc: string; side: 'gasto' | 'ingreso' }) => void
   saveRule: (rule: { rfc: string; side: 'gasto' | 'ingreso'; category: string }) => void
   createCategory: (name: string, side: 'gasto' | 'ingreso') => void
@@ -702,6 +795,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setInvoiceFilters: (filters) => dispatch({ type: 'invoice-filters', filters }),
       setInvoiceTab: (tab) => dispatch({ type: 'invoice-tab', tab }),
       toggleAttention: () => dispatch({ type: 'toggle-attention' }),
+      openAttention: (item) => openAttention(state, dispatch, item),
+      clearAttentionRun: () => dispatch({ type: 'clear-attention-run' }),
       setCategory: (movementId, category, always) => dispatch({ type: 'set-category', movementId, category, always }),
       saveRule: (rule) => dispatch({ type: 'save-rule', ...rule }),
       createCategory: (name, side) => dispatch({ type: 'create-category', name, side }),
