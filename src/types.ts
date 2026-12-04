@@ -1,6 +1,7 @@
 export type Direction = 'recibida' | 'emitida'
 export type Metodo = 'PUE' | 'PPD'
 export type Vigencia = 'vigente' | 'cancelado'
+export type CancelMotivo = '01' | '02' | '03' | '04'
 export type ComplementoStatus = 'no_aplica' | 'pendiente' | 'recibido'
 export type Reconciliation = 'sin_coincidencia' | 'por_revisar' | 'confirmada' | 'no_requiere'
 export type PaymentStatus = 'sin_pago' | 'parcial' | 'pagada'
@@ -55,6 +56,8 @@ export type Invoice = {
   concept: string
   usoCfdi: string
   formaPago: string
+  cancelDate?: string
+  cancelMotivo?: CancelMotivo
 }
 
 export type Movement = {

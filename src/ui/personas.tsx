@@ -207,6 +207,7 @@ const PARTY_STATUS: Record<InvoiceListStatus, string> = {
   por_confirmar: 'Por confirmar',
   sin_vincular: 'Sin vincular',
   sin_complemento: 'Sin complemento',
+  cancelada: 'Cancelada',
 }
 
 const INVOICE_FILTERS: { id: 'todas' | InvoiceListStatus; label: string }[] = [

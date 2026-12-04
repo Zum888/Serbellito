@@ -14,9 +14,9 @@ import {
 import type { InvoiceListStatus } from '../domain'
 import { formatDate, money } from '../format'
 import { EMPTY_INVOICE_FILTERS, useStore } from '../store'
-import { complementoPdf, invoicePdf, invoiceXml } from '../pdf'
+import { acusePdf, complementoPdf, invoicePdf, invoiceXml } from '../pdf'
 import type { FlowStep } from '../domain'
-import type { Invoice, PartyNickname, PartyProfile } from '../types'
+import type { CancelMotivo, Invoice, PartyNickname, PartyProfile } from '../types'
 import { MxDate } from './fields'
 
 const STEP_LABEL: Record<FlowStep['key'], string> = {
@@ -57,6 +57,7 @@ const STATUS_CHIPS: { id: InvoiceListStatus; label: string; mark: string }[] = [
   { id: 'por_confirmar', label: 'Por confirmar', mark: 'amber' },
   { id: 'sin_vincular', label: 'Sin vincular', mark: 'red' },
   { id: 'sin_complemento', label: 'Sin complemento', mark: 'ring' },
+  { id: 'cancelada', label: 'Canceladas', mark: 'gray' },
 ]
 
 const STATUS_LABEL: Record<InvoiceListStatus, string> = {
@@ -64,6 +65,14 @@ const STATUS_LABEL: Record<InvoiceListStatus, string> = {
   por_confirmar: 'Por confirmar',
   sin_vincular: 'Sin vincular',
   sin_complemento: 'Sin complemento',
+  cancelada: 'Cancelada',
+}
+
+const CANCEL_MOTIVO: Record<CancelMotivo, string> = {
+  '01': 'Comprobante emitido con errores con relación',
+  '02': 'Comprobante emitido con errores sin relación',
+  '03': 'No se llevó a cabo la operación',
+  '04': 'Operación nominativa relacionada en la factura global',
 }
 
 function usoLine(code: string): string {
@@ -106,6 +115,7 @@ export function Facturas() {
     por_confirmar: 0,
     sin_vincular: 0,
     sin_complemento: 0,
+    cancelada: 0,
   }
   for (const invoice of base) counts[listStatus(invoice, state.movements, state.applications)] += 1
   const filtered =
@@ -308,12 +318,13 @@ export function Facturas() {
                 const fresh = freshIds.has(invoice.id)
                 const party = listName(invoice, state.nicknames, state.partyProfiles)
                 const status = listStatus(invoice, state.movements, state.applications)
+                const cancelled = status === 'cancelada'
                 const linked = state.applications.some((item) => item.invoiceId === invoice.id)
                 const suggested = state.movements.some(
                   (item) => item.reconciliation === 'por_revisar' && item.suggestionIds.includes(invoice.id),
                 )
-                const bank = bankMark(linked, suggested)
-                const complement = invoice.complemento === 'recibido' ? 'green' : 'dash'
+                const bank = cancelled ? 'dash' : bankMark(linked, suggested)
+                const complement = cancelled || invoice.complemento !== 'recibido' ? 'dash' : 'green'
                 const uso = usoLine(invoice.usoCfdi)
                 return (
                   <tr
@@ -350,7 +361,7 @@ export function Facturas() {
                         <span className="metodo-pill">{invoice.metodo}</span>
                       </td>
                     )}
-                    <td className="num">{money(invoice.total)} MXN</td>
+                    <td className={`num${cancelled ? ' struck' : ''}`}>{money(invoice.total)} MXN</td>
                     {!compact && (
                       <td className="col-mark">
                         {bank === 'dash' ? <span className="dash">—</span> : <i className={`mark ${bank}`} aria-hidden="true" />}
@@ -497,7 +508,9 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.folio.localeCompare(b.folio, 'es-MX'))
   const hasComplement = docs.length > 0
   const uso = usoLabel(invoice.usoCfdi).replace(`${invoice.usoCfdi} `, '')
-  const pill = invoice.vigencia === 'cancelado' ? 'Cancelada' : status === 'pagada' ? 'Conciliada' : 'Vigente'
+  const cancelled = invoice.vigencia === 'cancelado'
+  const pill = cancelled ? 'Cancelada' : status === 'pagada' ? 'Conciliada' : 'Vigente'
+  const motivo = invoice.cancelMotivo ? `${invoice.cancelMotivo} · ${CANCEL_MOTIVO[invoice.cancelMotivo]}` : ''
   const actionLabel = `Conciliar con ${chosen.length} ${chosen.length === 1 ? 'movimiento' : 'movimientos'}`
 
   function copyUuid() {
@@ -615,7 +628,7 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
         </div>
         <div>
           <dt>Monto</dt>
-          <dd>{money(invoice.total)} MXN</dd>
+          <dd className={cancelled ? 'struck' : undefined}>{money(invoice.total)} MXN</dd>
         </div>
         <div>
           <dt>Uso CFDI</dt>
@@ -643,8 +656,29 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
                   : 'Pendiente'}
           </dd>
         </div>
+        {cancelled && (
+          <>
+            <div>
+              <dt>Fecha de cancelación</dt>
+              <dd>{invoice.cancelDate ? formatDate(invoice.cancelDate) : 'Sin fecha'}</dd>
+            </div>
+            <div>
+              <dt>Motivo SAT</dt>
+              <dd>{motivo || 'Sin motivo'}</dd>
+            </div>
+          </>
+        )}
       </dl>
-      {hasComplement && (
+      {cancelled && (
+        <section className="sat-cancel">
+          <h2>Acuse de cancelación</h2>
+          <p className="sat-sub">Esta factura está cancelada. No se concilia ni entra en lo que falta por conciliar.</p>
+          <button type="button" className="sat-tool" onClick={() => openPdf(acusePdf(invoice), `Acuse ${invoice.folio}`)}>
+            Vista previa del acuse
+          </button>
+        </section>
+      )}
+      {!cancelled && hasComplement && (
         <section className="sat-complements">
           <h2>Complementos de pago</h2>
           <p className="sat-sub">
@@ -668,8 +702,8 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
           </div>
         </section>
       )}
-      {(hasComplement ? applied.length > 0 : true) && <hr className="sat-rule" />}
-      {(hasComplement ? applied.length > 0 : true) && (
+      {!cancelled && (hasComplement ? applied.length > 0 : true) && <hr className="sat-rule" />}
+      {!cancelled && (hasComplement ? applied.length > 0 : true) && (
       <section className="sat-bank">
         {hasComplement ? (
           <>
@@ -762,7 +796,7 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
             })}
           </ul>
         )}
-        {!panel && pending > 0 && !hasComplement && (
+        {!panel && !cancelled && pending > 0 && !hasComplement && (
           <div className="sat-apply">
             <SelectionSummary selected={selectedSum} pending={pending} />
             {canGo && (
@@ -775,7 +809,7 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
       </section>
       )}
     </div>
-    {panel && !hasComplement && pending > 0 && (
+    {panel && !cancelled && !hasComplement && pending > 0 && (
       <div className="panel-foot">
         <SelectionSummary selected={selectedSum} pending={pending} />
         <div className="panel-foot-actions">

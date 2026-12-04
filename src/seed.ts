@@ -75,6 +75,8 @@ function build(): SeedData {
     vigencia: 'cancelado',
     complemento: 'no_aplica',
     concept: 'Cajas corrugadas canceladas',
+    cancelDate: '2026-06-22',
+    cancelMotivo: '02',
   }))
 
   add(invoice({
@@ -249,6 +251,8 @@ function build(): SeedData {
     vigencia: 'cancelado',
     complemento: 'no_aplica',
     concept: 'Venta cancelada',
+    cancelDate: '2026-05-18',
+    cancelMotivo: '03',
   }))
 
   const linkPaid = (entry: Invoice, movement: Movement, amount = entry.total) => {
@@ -268,7 +272,7 @@ function build(): SeedData {
 
   for (let i = 0; i < 61; i += 1) {
     const supplier = SUPPLIERS[i % SUPPLIERS.length]
-    const canceled = i < 4
+    const canceled = i === 0
     const metodo = !canceled && i % 4 === 0 ? 'PPD' : 'PUE'
     let pesos = 2800 + ((i * 1300) % 15000)
     pesos = Math.round(pesos / 100) * 100
@@ -284,6 +288,7 @@ function build(): SeedData {
       total: cents(pesos),
       metodo,
       vigencia: canceled ? 'cancelado' : 'vigente',
+      ...(canceled ? { cancelDate: '2026-01-09', cancelMotivo: '01' as const } : {}),
       complemento: canceled || metodo === 'PUE' ? 'no_aplica' : 'recibido',
       concept: supplier.concept,
       formaPago: metodo === 'PUE' ? PUE_FORMAS[i % PUE_FORMAS.length] : '99',
@@ -353,7 +358,7 @@ function build(): SeedData {
 
   for (let i = 0; i < 27; i += 1) {
     const customer = CUSTOMERS[i % CUSTOMERS.length]
-    const canceled = i < 2
+    const canceled = i === 0
     let pesos = 3600 + ((i * 900) % 12000)
     pesos = Math.round(pesos / 100) * 100
     const entry = add(invoice({
@@ -367,6 +372,7 @@ function build(): SeedData {
       total: cents(pesos),
       metodo: 'PUE',
       vigencia: canceled ? 'cancelado' : 'vigente',
+      ...(canceled ? { cancelDate: '2026-01-16', cancelMotivo: '04' as const } : {}),
       complemento: 'no_aplica',
       concept: customer.concept,
       formaPago: PUE_FORMAS[i % PUE_FORMAS.length],
@@ -966,6 +972,13 @@ function assertSeed(data: SeedData) {
   if (invoiceReconciliation(data.invoices.find((item) => item.id === 'inv-a102')!, data.movements, data.applications) !== 'sin_coincidencia') {
     throw new Error('Canceled invoice looks reconcilable')
   }
+  const cancelled = data.invoices.filter((item) => item.vigencia === 'cancelado')
+  if (cancelled.length < 3 || cancelled.length > 4) throw new Error(`Cancelled ${cancelled.map((item) => item.folio).join(',')}`)
+  if (!cancelled.some((item) => item.folio === 'E-090' && item.direction === 'emitida')) throw new Error('E-090 should stay cancelled')
+  if (!cancelled.some((item) => item.direction === 'recibida')) throw new Error('Need a cancelled received invoice')
+  if (cancelled.some((item) => !item.cancelDate || !item.cancelMotivo)) throw new Error('Cancelled invoice missing SAT motive')
+  if (cancelled.some((item) => listStatus(item, data.movements, data.applications) !== 'cancelada')) throw new Error('Cancelled status')
+  if (cancelled.some((item) => pendingBalance(item, data.applications) !== 0)) throw new Error('Cancelled invoice still pending')
   const sample = [
     { date: '2026-11-10', concept: 'SPEI FLETES DEL PACIFICO', accountId: 'acc-bbva', cargo: cents(6480), abono: 0, id: 'x', origin: 'ejemplo' as const },
     { date: '2026-11-09', concept: 'COMPRA GASOLINA PEMEX GDL', accountId: 'acc-bbva', cargo: cents(1860.5), abono: 0, id: 'x', origin: 'ejemplo' as const },

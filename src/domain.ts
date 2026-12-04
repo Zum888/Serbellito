@@ -18,6 +18,7 @@ export function paidAmount(invoiceId: string, applications: Application[]): numb
 }
 
 export function pendingBalance(invoice: Invoice, applications: Application[]): number {
+  if (invoice.vigencia === 'cancelado') return 0
   return Math.max(0, invoice.total - paidAmount(invoice.id, applications))
 }
 
@@ -535,10 +536,10 @@ export function filterMovements(
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
 }
 
-export type InvoiceListStatus = 'conciliada' | 'por_confirmar' | 'sin_vincular' | 'sin_complemento'
+export type InvoiceListStatus = 'conciliada' | 'por_confirmar' | 'sin_vincular' | 'sin_complemento' | 'cancelada'
 
 export function listStatus(invoice: Invoice, movements: Movement[], applications: Application[]): InvoiceListStatus {
-  if (invoice.vigencia === 'cancelado') return 'sin_vincular'
+  if (invoice.vigencia === 'cancelado') return 'cancelada'
   const pago = paymentStatus(invoice, applications)
   const linked = applications.some((item) => item.invoiceId === invoice.id)
   const suggested = movements.some(

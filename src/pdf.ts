@@ -1,6 +1,13 @@
 import { COMPANY } from './catalog'
 import { formatConsultedAt, formatDateLong, money } from './format'
-import type { Complemento, Invoice } from './types'
+import type { CancelMotivo, Complemento, Invoice } from './types'
+
+const CANCEL_MOTIVO: Record<CancelMotivo, string> = {
+  '01': 'Comprobante emitido con errores con relacion',
+  '02': 'Comprobante emitido con errores sin relacion',
+  '03': 'No se llevo a cabo la operacion',
+  '04': 'Operacion nominativa relacionada en la factura global',
+}
 
 const WIN: Record<string, string> = {
   á: '\\341',
@@ -159,6 +166,25 @@ export function invoicePdf(invoice: Invoice) {
     { text: 'Documento ficticio. No es un CFDI del SAT.', size: 11, y: 370 },
   ])
   return blobFrom(bytes, `factura-${invoice.folio}-muestra.pdf`)
+}
+
+export function acusePdf(invoice: Invoice) {
+  const motivo = invoice.cancelMotivo ? `${invoice.cancelMotivo} ${CANCEL_MOTIVO[invoice.cancelMotivo]}` : 'Sin motivo'
+  const bytes = makePdf([
+    { text: 'MUESTRA · SIN VALIDEZ OFICIAL', size: 11, bold: true, y: 730 },
+    { text: 'ACUSE DE CANCELACION', size: 16, bold: true, y: 690 },
+    { text: `Folio fiscal: ${invoice.uuid}`, size: 11, y: 650 },
+    { text: `Factura ${invoice.folio}`, size: 13, bold: true, y: 622 },
+    { text: `${invoice.name}`, size: 12, y: 598 },
+    { text: `RFC: ${invoice.rfc}`, size: 12, y: 578 },
+    { text: `Fecha de emision: ${formatDateLong(invoice.issueDate)}`, size: 12, y: 546 },
+    { text: `Fecha de cancelacion: ${invoice.cancelDate ? formatDateLong(invoice.cancelDate) : 'Sin fecha'}`, size: 12, y: 526 },
+    { text: `Motivo: ${motivo}`, size: 12, y: 494 },
+    { text: 'Estatus: Cancelado', size: 13, bold: true, y: 462 },
+    { text: `Total del comprobante: ${money(invoice.total)} MXN`, size: 12, y: 430 },
+    { text: 'Acuse ficticio para la demostracion. No es un acuse del SAT.', size: 11, y: 380 },
+  ])
+  return blobFrom(bytes, `acuse-${invoice.folio}-muestra.pdf`)
 }
 
 export function complementoPdf(invoice: Invoice, complemento: Complemento) {

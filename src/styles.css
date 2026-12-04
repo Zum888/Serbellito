@@ -606,6 +606,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .sat-stat.por_confirmar.on,
 .sat-stat.sin_complemento.on { border-color: #e4d3b0; background: #fbf8f2; }
 .sat-stat.sin_vincular.on { border-color: #e4cfcb; background: #fbf6f5; }
+.sat-stat.cancelada.on { border-color: #e4d4d0; background: #faf6f5; }
 .mark {
   width: 8px;
   height: 8px;
@@ -618,6 +619,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .mark.amber { background: #c4a15a; }
 .mark.red { border: 1.5px solid var(--danger); background: transparent; }
 .mark.ring { border: 1.5px solid #c4a15a; background: transparent; }
+.mark.gray { background: #b7b1aa; }
 .sat-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .sat-bar .field.grow { flex: 1 1 220px; min-width: 180px; }
 .sat-bar .field span.clip-label { display: none; }
@@ -683,7 +685,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .estado.por_confirmar,
 .estado.sin_complemento { background: #f8f3ea; color: var(--amber); }
 .estado.sin_vincular { background: #f6ecea; color: var(--danger); }
-.estado.cancelada { background: #f3f1ee; color: var(--muted); }
+.estado.cancelada { background: #f6f0ef; color: #8a4a44; }
+.num.struck, dd.struck { color: var(--muted); text-decoration: line-through; }
+.sat-cancel { margin: 8px 0 4px; }
+.sat-cancel h2 { font-size: 18px; margin: 0 0 4px; }
+.sat-cancel .sat-tool { margin-top: 8px; }
 .dash { color: var(--muted); }
 .sort { color: var(--muted); font-size: 12px; font-weight: 650; }
 .sort:hover { color: var(--text); }

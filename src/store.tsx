@@ -178,7 +178,10 @@ function loadState(): AppState {
       parsed.invoices?.length !== SEED.invoices.length ||
       !Array.isArray(parsed.movements) ||
       parsed.movements.length !== SEED.movements.length ||
-      parsed.movements.some((movement) => String(movement.reference ?? '').includes('-ALT-'))
+      parsed.movements.some((movement) => String(movement.reference ?? '').includes('-ALT-')) ||
+      parsed.invoices.filter((invoice) => invoice.vigencia === 'cancelado').map((invoice) => invoice.folio).sort().join() !==
+        SEED.invoices.filter((invoice) => invoice.vigencia === 'cancelado').map((invoice) => invoice.folio).sort().join() ||
+      parsed.invoices.some((invoice) => invoice.vigencia === 'cancelado' && !invoice.cancelMotivo)
     ) {
       return freshState()
     }
