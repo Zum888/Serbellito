@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crea tu cuenta — Serbell</title>
+  <meta name="description" content="Registro de demostración de Serbell.">
+  <meta name="theme-color" content="#F3F4FA">
+  <link rel="icon" href="assets/images/serbell-logo.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/onboarding.css">
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="nav__brand" href="index.html" aria-label="Serbell, inicio">
+      <img src="assets/images/serbell-logo.svg" alt="Serbell" width="165" height="30">
+    </a>
+    <!-- PENDIENTE: URL de destino de "Iniciar sesión" por definir. -->
+    <a class="nav__login" href="#" data-destino-pendiente>
+      Iniciar sesión
+      <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+    </a>
+  </header>
+
+  <main class="ob">
+    <div class="ob__card">
+      <div class="ob__top">
+        <p class="ob__count" id="paso-texto">Paso 1 de 5 · Correo</p>
+        <button class="ob__auto" type="button" id="auto">Autorrellenar</button>
+      </div>
+      <ol class="ob__progress" aria-label="Progreso del registro">
+        <li aria-current="step">Correo</li>
+        <li>Código</li>
+        <li>Empresa</li>
+        <li>SAT</li>
+        <li>Banco</li>
+      </ol>
+
+      <form class="ob__step" id="paso-correo" novalidate aria-labelledby="t-correo">
+        <h1 class="ob__title" id="t-correo" tabindex="-1">Crea tu cuenta</h1>
+        <p class="ob__lead">Empieza con tu correo electrónico.</p>
+        <label class="ob__label" for="correo">Correo electrónico</label>
+        <input class="ob__input" id="correo" type="email" autocomplete="email" placeholder="nombre@empresa.com" aria-describedby="e-correo">
+        <p class="ob__error" id="e-correo" aria-live="polite"></p>
+        <button class="cta" type="submit">Continuar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </form>
+
+      <form class="ob__step" id="paso-codigo" novalidate aria-labelledby="t-codigo" hidden>
+        <h1 class="ob__title" id="t-codigo" tabindex="-1">Verifica tu correo</h1>
+        <p class="ob__lead">Escribe el código de 6 dígitos para <b id="correo-destino"></b>.</p>
+        <p class="ob__fine ob__fine--top">Demostración: no se envía ningún correo; sirve cualquier código de 6 dígitos.</p>
+        <fieldset class="ob__otp" aria-describedby="e-codigo">
+          <legend class="ob__label">Código de verificación</legend>
+          <div class="ob__digits">
+            <input class="ob__digit" inputmode="numeric" autocomplete="one-time-code" aria-label="Dígito 1 de 6">
+            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 2 de 6">
+            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 3 de 6">
+            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 4 de 6">
+            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 5 de 6">
+            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 6 de 6">
+          </div>
+        </fieldset>
+        <p class="ob__error" id="e-codigo" aria-live="polite"></p>
+        <button class="cta" type="submit">Verificar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <div class="ob__links">
+          <button class="ob__link" type="button" id="reenviar" disabled>Reenviar código</button>
+          <button class="ob__link" type="button" id="cambiar">Cambiar correo</button>
+        </div>
+      </form>
+
+      <form class="ob__step" id="paso-empresa" novalidate aria-labelledby="t-empresa" hidden>
+        <h1 class="ob__title" id="t-empresa" tabindex="-1">Tu empresa</h1>
+        <p class="ob__lead">Cargamos datos de demostración; puedes cambiarlos.</p>
+        <fieldset class="ob__type">
+          <legend class="ob__label">Tipo de persona</legend>
+          <label><input type="radio" name="tipo" value="moral"> Moral</label>
+          <label><input type="radio" name="tipo" value="fisica" checked> Física</label>
+        </fieldset>
+        <label class="ob__label" for="razon" id="l-razon">Nombre o razón social</label>
+        <input class="ob__input" id="razon" autocomplete="organization" aria-describedby="e-razon">
+        <p class="ob__error" id="e-razon" aria-live="polite"></p>
+        <label class="ob__label" for="empresa">Nombre de la empresa</label>
+        <input class="ob__input" id="empresa" aria-describedby="e-empresa">
+        <p class="ob__error" id="e-empresa" aria-live="polite"></p>
+        <label class="ob__label" for="web">Página web <span class="ob__opt">(opcional)</span></label>
+        <input class="ob__input" id="web" inputmode="url" autocomplete="url" placeholder="https://" aria-describedby="e-web">
+        <p class="ob__error" id="e-web" aria-live="polite"></p>
+        <button class="cta" type="submit">Continuar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </form>
+
+      <form class="ob__step" id="paso-sat" novalidate aria-labelledby="t-sat" hidden>
+        <h1 class="ob__title" id="t-sat" tabindex="-1">Conecta el SAT</h1>
+        <p class="ob__lead">Con tu RFC y contraseña CIEC descargamos tus facturas CFDI.</p>
+        <div id="sat-campos">
+          <label class="ob__label" for="rfc">RFC</label>
+          <input class="ob__input ob__input--mono" id="rfc" autocomplete="off" maxlength="13" aria-describedby="h-rfc e-rfc">
+          <p class="ob__hint" id="h-rfc">13 caracteres para persona física.</p>
+          <p class="ob__error" id="e-rfc" aria-live="polite"></p>
+          <label class="ob__label" for="ciec">Contraseña CIEC</label>
+          <div class="ob__pass">
+            <input class="ob__input" id="ciec" type="password" autocomplete="off" aria-describedby="e-ciec">
+            <button class="ob__link" type="button" id="ver" aria-pressed="false" aria-controls="ciec">Mostrar</button>
+          </div>
+          <p class="ob__error" id="e-ciec" aria-live="polite"></p>
+          <button class="cta" type="submit">Conectar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <p class="ob__fine">Demostración con datos ficticios: no se conecta al SAT.</p>
+        </div>
+        <div class="ob__run" id="sat-run" hidden>
+          <div class="ob__bar" aria-hidden="true"><i></i></div>
+          <ol class="ob__stages">
+            <li>Conectando con el SAT</li>
+            <li>Validando RFC y CIEC</li>
+            <li>Descargando facturas CFDI</li>
+            <li>128 facturas encontradas</li>
+          </ol>
+          <p class="sr-only" aria-live="polite"></p>
+          <div class="ob__result" hidden>
+            <p class="ob__sum"><span><b>96</b> emitidas</span><span><b>32</b> recibidas</span><span><b>Ene – nov</b> 2026</span></p>
+            <button class="cta" type="button" id="sat-seguir">Continuar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+      </form>
+
+      <section class="ob__step" id="paso-banco" aria-labelledby="t-banco" hidden>
+        <h1 class="ob__title" id="t-banco" tabindex="-1">Agrega tu banco</h1>
+        <p class="ob__lead">Usa un estado de cuenta o un archivo de movimientos.</p>
+        <div id="banco-campos">
+          <label class="ob__drop" for="archivo" id="zona">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 002 2h10a2 2 0 002-2v-4"/></svg>
+            <span><b>Arrastra tu archivo aquí</b> o elige uno</span>
+            <small>PDF, CSV, XLSX u OFX · El archivo no se sube ni se lee.</small>
+            <input class="sr-only" id="archivo" type="file" accept=".pdf,.csv,.xlsx,.xls,.ofx">
+          </label>
+          <button class="ob__ghost" type="button" id="simular">Simular estado de cuenta</button>
+        </div>
+        <div class="ob__run" id="banco-run" hidden>
+          <p class="ob__file" id="archivo-info"></p>
+          <div class="ob__bar" aria-hidden="true"><i></i></div>
+          <ol class="ob__stages">
+            <li>Leyendo archivo</li>
+            <li>4 páginas detectadas</li>
+            <li>Extrayendo movimientos</li>
+            <li>37 movimientos encontrados</li>
+          </ol>
+          <p class="sr-only" aria-live="polite"></p>
+          <div class="ob__result" hidden>
+            <ul class="ob__moves">
+              <li><span>02 nov · SPEI recibido</span><b>$12,500.00</b></li>
+              <li><span>15 nov · Transferencia</span><b>$8,915.80</b></li>
+              <li><span>25 nov · Pago con tarjeta</span><b>$4,312.40</b></li>
+              <li><span>28 nov · SPEI</span><b>$9,860.00</b></li>
+            </ul>
+            <button class="cta" type="button" id="banco-seguir">Continuar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+        <p class="ob__fine">Demostración: el estado de cuenta y los movimientos son ficticios.</p>
+        <div class="ob__links ob__links--end">
+          <button class="ob__link" type="button" id="saltar">Saltar</button>
+        </div>
+      </section>
+
+      <section class="ob__step ob__done" id="paso-listo" aria-labelledby="t-listo" hidden>
+        <svg class="ob__check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23"/><path d="M15 24.5l6 6 12-13"/></svg>
+        <h1 class="ob__title" id="t-listo" tabindex="-1">Listo</h1>
+        <p class="ob__lead">Tu cuenta de demostración está preparada.</p>
+        <ul class="ob__summary">
+          <li><span>Empresa</span><b id="r-empresa"></b></li>
+          <li><span>SAT</span><b>128 facturas CFDI</b></li>
+          <li><span>Banco</span><b id="r-banco"></b></li>
+        </ul>
+        <a class="cta" href="index.html">Ir al inicio <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </section>
+    </div>
+    <p class="ob__note">Demostración: los datos no se guardan ni se envían.</p>
+  </main>
+
+  <a class="reset" href="index.html">Reiniciar demo</a>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var nombres = ["Correo", "Código", "Empresa", "SAT", "Banco"];
+      var pasos = ["paso-correo", "paso-codigo", "paso-empresa", "paso-sat", "paso-banco", "paso-listo"].map($);
+      var indicador = document.querySelectorAll(".ob__progress li");
+      var auto = $("auto");
+      var actual = 0;
+      var corriendo = false;
+      var banco = "";
+      var reloj;
+
+      function ir(n, foco) {
+        var sale = pasos[actual];
+        var entra = pasos[n];
+        actual = n;
+        Array.prototype.forEach.call(indicador, function (li, i) {
+          li.classList.toggle("is-done", i < n);
+          if (i === n) li.setAttribute("aria-current", "step");
+          else li.removeAttribute("aria-current");
+        });
+        $("paso-texto").textContent = n < 5 ? "Paso " + (n + 1) + " de 5 · " + nombres[n] : "Registro completo";
+        auto.hidden = n === 5;
+        function mostrar() {
+          sale.hidden = true;
+          sale.classList.remove("is-out");
+          entra.hidden = false;
+          (foco || entra.querySelector(".ob__title")).focus();
+        }
+        if (sinMovimiento) return mostrar();
+        sale.classList.add("is-out");
+        setTimeout(function () {
+          entra.classList.add("is-in");
+          mostrar();
+          void entra.offsetWidth;
+          entra.classList.remove("is-in");
+        }, 260);
+      }
+
+      function error(campo, mensaje, objetivo) {
+        $("e-" + campo).textContent = mensaje;
+        (objetivo || $(campo)).setAttribute("aria-invalid", mensaje ? "true" : "false");
+        return !mensaje;
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll(".ob__input"), function (campo) {
+        campo.addEventListener("input", function () {
+          if (campo.getAttribute("aria-invalid") === "true") error(campo.id, "");
+        });
+      });
+
+      var correo = $("correo");
+      var otp = document.querySelector(".ob__otp");
+      var digitos = Array.prototype.slice.call(document.querySelectorAll(".ob__digit"));
+
+      pasos[0].addEventListener("submit", function (e) {
+        e.preventDefault();
+        var valor = correo.value.trim();
+        var ok = error("correo", !valor ? "Escribe tu correo electrónico." :
+          /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor) ? "" : "Revisa el formato, por ejemplo nombre@empresa.com.");
+        if (!ok) return correo.focus();
+        $("correo-destino").textContent = valor;
+        digitos.forEach(function (d) { d.value = ""; });
+        error("codigo", "", otp);
+        cuenta();
+        ir(1, digitos[0]);
+      });
+
+      function repartir(desde, texto) {
+        if (otp.getAttribute("aria-invalid") === "true") error("codigo", "", otp);
+        var numeros = texto.replace(/\D/g, "").slice(0, 6 - desde).split("");
+        numeros.forEach(function (n, i) { digitos[desde + i].value = n; });
+        digitos[Math.min(desde + numeros.length, 5)].focus();
+      }
+
+      digitos.forEach(function (d, i) {
+        d.addEventListener("input", function () {
+          var valor = d.value;
+          d.value = "";
+          if (valor) repartir(i, valor);
+        });
+        d.addEventListener("keydown", function (e) {
+          if (e.key === "Backspace" && !d.value && i > 0) {
+            e.preventDefault();
+            digitos[i - 1].value = "";
+            digitos[i - 1].focus();
+          } else if (e.key === "ArrowLeft" && i > 0) digitos[i - 1].focus();
+          else if (e.key === "ArrowRight" && i < 5) digitos[i + 1].focus();
+        });
+        d.addEventListener("focus", function () { d.select(); });
+      });
+
+      pasos[1].addEventListener("submit", function (e) {
+        e.preventDefault();
+        var faltan = digitos.findIndex(function (d) { return !d.value; });
+        if (faltan > -1) {
+          error("codigo", "Escribe los 6 dígitos del código.", otp);
+          return digitos[faltan].focus();
+        }
+        error("codigo", "", otp);
+        clearInterval(reloj);
+        ir(2);
+      });
+
+      var reenviar = $("reenviar");
+      function cuenta() {
+        var restante = 30;
+        clearInterval(reloj);
+        reenviar.disabled = true;
+        function pintar() { reenviar.textContent = "Reenviar código en 0:" + String(restante).padStart(2, "0"); }
+        pintar();
+        reloj = setInterval(function () {
+          restante -= 1;
+          if (restante > 0) return pintar();
+          clearInterval(reloj);
+          reenviar.disabled = false;
+          reenviar.textContent = "Reenviar código";
+        }, 1000);
+      }
+
+      reenviar.addEventListener("click", function () {
+        cuenta();
+        $("e-codigo").textContent = "Código reenviado (demostración: no se envió ningún correo).";
+        digitos[0].focus();
+      });
+
+      $("cambiar").addEventListener("click", function () {
+        clearInterval(reloj);
+        ir(0, correo);
+      });
+
+      var DEMO = {
+        moral: { razon: "Comercializadora Demo S.A. de C.V.", empresa: "Comercializadora Demo", rfc: "DEM900101AB1" },
+        fisica: { razon: "Ana Demo Ruiz", empresa: "Estudio Demo", rfc: "DEMO900101AB1" }
+      };
+      var rfc = $("rfc");
+      var ciec = $("ciec");
+      function tipo() { return document.querySelector("[name=tipo]:checked").value; }
+
+      function datosEmpresa() {
+        var d = DEMO[tipo()];
+        $("razon").value = d.razon;
+        $("empresa").value = d.empresa;
+        $("web").value = "";
+        ["razon", "empresa", "web"].forEach(function (c) { error(c, ""); });
+      }
+
+      function datosSat() {
+        rfc.value = DEMO[tipo()].rfc;
+        ciec.value = "demo1234";
+        error("rfc", "");
+        error("ciec", "");
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll("[name=tipo]"), function (r) {
+        r.addEventListener("change", function () {
+          var moral = tipo() === "moral";
+          var otro = DEMO[moral ? "fisica" : "moral"];
+          var nuevo = DEMO[tipo()];
+          $("l-razon").textContent = moral ? "Razón social" : "Nombre o razón social";
+          if ($("razon").value === otro.razon) $("razon").value = nuevo.razon;
+          if ($("empresa").value === otro.empresa) $("empresa").value = nuevo.empresa;
+          if (rfc.value === otro.rfc) rfc.value = nuevo.rfc;
+          rfc.maxLength = moral ? 12 : 13;
+          $("h-rfc").textContent = moral ? "12 caracteres para persona moral." : "13 caracteres para persona física.";
+        });
+      });
+
+      pasos[2].addEventListener("submit", function (e) {
+        e.preventDefault();
+        var web = $("web").value.trim();
+        var checks = [
+          error("razon", $("razon").value.trim() ? "" : "Este dato es obligatorio."),
+          error("empresa", $("empresa").value.trim() ? "" : "Escribe el nombre de la empresa."),
+          error("web", !web || /^(https?:\/\/)?[^\s.\/]+(\.[^\s.\/]+)*\.[a-z]{2,}(\/\S*)?$/i.test(web) ? "" : "Revisa la dirección, por ejemplo https://tuempresa.com.")
+        ];
+        if (checks.indexOf(false) > -1) return pasos[2].querySelector("[aria-invalid=true]").focus();
+        ir(3);
+      });
+
+      function validarRfc() {
+        var valor = rfc.value.trim().toUpperCase();
+        var moral = tipo() === "moral";
+        var patron = new RegExp("^[A-ZÑ&]{" + (moral ? 3 : 4) + "}\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])[A-Z\\d]{3}$");
+        return error("rfc", !valor ? "Escribe el RFC." : patron.test(valor) ? "" :
+          "El RFC de persona " + (moral ? "moral tiene 12" : "física tiene 13") + " caracteres: " + (moral ? "3" : "4") + " letras, fecha (AAMMDD) y homoclave.");
+      }
+
+      $("ver").addEventListener("click", function () {
+        var ver = ciec.type === "password";
+        ciec.type = ver ? "text" : "password";
+        this.textContent = ver ? "Ocultar" : "Mostrar";
+        this.setAttribute("aria-pressed", String(ver));
+      });
+
+      function simular(panel, alTerminar) {
+        var etapas = panel.querySelectorAll(".ob__stages li");
+        var barra = panel.querySelector(".ob__bar i");
+        var estado = panel.querySelector("[aria-live]");
+        var resultado = panel.querySelector(".ob__result");
+        var espera = sinMovimiento ? 350 : 900;
+        var i = 0;
+        corriendo = true;
+        auto.disabled = true;
+        panel.hidden = false;
+        resultado.hidden = true;
+        barra.style.transform = "scaleX(0)";
+        (function avanzar() {
+          if (i > 0) etapas[i - 1].className = "is-done";
+          if (i === etapas.length) {
+            corriendo = false;
+            auto.disabled = false;
+            resultado.hidden = false;
+            resultado.querySelector(".cta").focus();
+            if (alTerminar) alTerminar();
+            return;
+          }
+          etapas[i].className = "is-active";
+          estado.textContent = etapas[i].textContent;
+          barra.style.transform = "scaleX(" + (i + 1) / etapas.length + ")";
+          i += 1;
+          setTimeout(avanzar, espera);
+        })();
+      }
+
+      pasos[3].addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (corriendo) return;
+        var ok = [validarRfc(), error("ciec", ciec.value.length >= 8 ? "" : "La CIEC tiene al menos 8 caracteres.")];
+        if (ok.indexOf(false) > -1) return pasos[3].querySelector("[aria-invalid=true]").focus();
+        $("sat-campos").hidden = true;
+        simular($("sat-run"));
+      });
+
+      $("sat-seguir").addEventListener("click", function () { ir(4); });
+
+      function leer(nombre, bytes) {
+        if (corriendo) return;
+        var tam = bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
+        $("archivo-info").textContent = nombre + " · " + tam;
+        $("banco-campos").hidden = true;
+        simular($("banco-run"), function () { banco = "37 movimientos"; });
+      }
+
+      function simulado() { leer("estado-de-cuenta-demo-nov-2026.pdf", 1258291); }
+
+      var zona = $("zona");
+      $("archivo").addEventListener("change", function () {
+        if (this.files.length) leer(this.files[0].name, this.files[0].size);
+        this.value = "";
+      });
+      ["dragenter", "dragover"].forEach(function (t) {
+        zona.addEventListener(t, function (e) { e.preventDefault(); zona.classList.add("is-over"); });
+      });
+      ["dragleave", "drop"].forEach(function (t) {
+        zona.addEventListener(t, function () { zona.classList.remove("is-over"); });
+      });
+      zona.addEventListener("drop", function (e) {
+        e.preventDefault();
+        var f = e.dataTransfer.files[0];
+        if (f) leer(f.name, f.size);
+      });
+      $("simular").addEventListener("click", simulado);
+
+      function terminar() {
+        $("r-empresa").textContent = $("empresa").value.trim();
+        $("r-banco").textContent = banco || "Omitido";
+        ir(5);
+      }
+      $("banco-seguir").addEventListener("click", terminar);
+      $("saltar").addEventListener("click", function () {
+        if (!corriendo) terminar();
+      });
+
+      auto.addEventListener("click", function () {
+        if (actual === 0) {
+          correo.value = "demo@ejemplo.com";
+          error("correo", "");
+        } else if (actual === 1) {
+          repartir(0, "482915");
+        } else if (actual === 2) {
+          datosEmpresa();
+        } else if (actual === 3 && !$("sat-campos").hidden) {
+          datosSat();
+        } else if (actual === 4 && !$("banco-campos").hidden) {
+          simulado();
+        }
+      });
+
+      datosEmpresa();
+      datosSat();
+    })();
+  </script>
+</body>
+</html>
