@@ -443,8 +443,15 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
   border-radius: 14px;
 }
 .sat-block.datos { background: #fbf8f4; }
-.sat-block.pagos { background: #f8f4ec; }
-.sat-block.banco { background: #f6f3ee; }
+.sat-block.pagos,
+.sat-block.banco {
+  margin-top: 22px;
+  padding: 16px 0 0;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid #e4ddd4;
+  background: transparent;
+}
 .sat-block-head {
   display: flex;
   align-items: center;
@@ -464,7 +471,7 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
 .sat-block-head h2 span { color: #8d7b68; font-weight: 500; }
 .sat-block .sat-grid { margin: 0; }
 .sat-block .sat-sub { margin-bottom: 10px; }
-.sat-block .sat-moves { background: #fff; }
+.sat-block.datos .sat-moves { background: #fff; }
 .invoice-panel .sat-block .sat-grid { gap: 10px 16px; }
 .sat-grid dt { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
 .sat-grid dd { margin: 0; font-size: 16px; font-weight: 650; }
