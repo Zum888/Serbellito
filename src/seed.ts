@@ -1,3 +1,4 @@
+import { demoInvoiceCategory } from './categories'
 import { CUSTOMERS, PUE_FORMAS, SUPPLIERS } from './catalog'
 import {
   attentionItems,
@@ -824,6 +825,8 @@ function build(): SeedData {
     })
   })
 
+  for (const entry of invoices) entry.categoryId = demoInvoiceCategory(entry)
+
   return { invoices, movements, applications, complementos }
 }
 
@@ -837,6 +840,10 @@ function assertSeed(data: SeedData) {
   }
   const splitIssued = data.invoices.filter((item) => item.id === 'inv-partes-20' || item.id === 'inv-parcial-12')
   if (splitIssued.length !== 2) throw new Error('Split demo invoices')
+  const withCategory = data.invoices.filter((item) => item.categoryId)
+  if (withCategory.length < 20) throw new Error('Invoice categories')
+  if (!data.invoices.some((item) => item.categoryId === 'gas-gasolina')) throw new Error('Fuel invoices')
+  if (!data.invoices.some((item) => item.categoryId === 'ing-mayoreo')) throw new Error('Wholesale invoices')
   if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }

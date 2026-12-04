@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
+import { categoryByValue, categoryPath } from '../categories'
 import {
   ACCOUNTS,
   CUSTOMERS,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
   SUPPLIERS,
   categoryLabel,
   partyByRfc,
@@ -300,14 +299,14 @@ function PartyDetail({ rfc }: { rfc: string }) {
   const tipo = CUSTOMERS.some((item) => item.rfc === rfc) && !SUPPLIERS.some((item) => item.rfc === rfc) ? 'Cliente' : 'Proveedor'
   const side: 'gasto' | 'ingreso' = tipo === 'Cliente' ? 'ingreso' : 'gasto'
   const rule = state.categoryRules.find((item) => item.rfc === rfc)
-  const choices = [
-    ...new Set([
-      ...(side === 'gasto' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES),
-      ...state.customCategories.filter((item) => item.side === side).map((item) => item.name),
-      ...state.categoryRules.filter((item) => item.side === side).map((item) => item.category),
-    ]),
-  ]
+  const treeChoices = state.categoryNodes.filter((node) => node.side === side)
+  const choices = treeChoices.map((node) => node.id)
+  if (rule && !choices.includes(rule.category) && !treeChoices.some((node) => node.name === rule.category)) choices.unshift(rule.category)
   const selected = picked || rule?.category || choices[0] || ''
+  const choiceLabel = (value: string) => {
+    const node = categoryByValue(state.categoryNodes, value)
+    return node ? categoryPath(state.categoryNodes, node.id) : categoryLabel(value)
+  }
   const invoices = state.invoices
     .filter((invoice) => invoice.rfc === rfc || invoice.name === party.name)
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || a.folio.localeCompare(b.folio, 'es-MX'))
@@ -469,14 +468,14 @@ function PartyDetail({ rfc }: { rfc: string }) {
         {editingProfile && (
           <form className="rule-form" onSubmit={saveAlways}>
             <h2>{side === 'gasto' ? 'Categoría de gasto' : 'Concepto de ingreso'}</h2>
-            <p className="muted">{rule ? `Siempre: ${categoryLabel(rule.category)}` : 'Todavía no hay una regla para este RFC.'}</p>
+            <p className="muted">{rule ? `Siempre: ${choiceLabel(rule.category)}` : 'Todavía no hay una regla para este RFC.'}</p>
             <div className="rule-grid">
               <label className="field">
                 <span>Usar</span>
                 <select value={selected} onChange={(event) => setPicked(event.target.value)}>
                   {choices.map((category) => (
                     <option key={category} value={category}>
-                      {categoryLabel(category)}
+                      {choiceLabel(category)}
                     </option>
                   ))}
                 </select>

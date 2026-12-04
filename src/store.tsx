@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { DEMO_CATEGORY_NODES, categoryNode, subtreeIds } from './categories'
 import { CATEGORIES, EXAMPLE_RULES, selectedAccountId } from './catalog'
 import { interpret } from './chat'
 import { complementoForPayment, fingerprint, guidedOrder, movementRemaining } from './domain'
@@ -9,6 +10,8 @@ import type {
   AppState,
   BankFilters,
   Category,
+  CategoryIcon,
+  CategoryNode,
   CategoryRule,
   ChatAction,
   ChatMessage,
@@ -149,6 +152,7 @@ function freshState(): AppState {
     categoryRules: EXAMPLE_RULES,
     customCategories: [],
     hiddenCategories: [],
+    categoryNodes: DEMO_CATEGORY_NODES.map((node) => ({ ...node })),
     partyProfiles: [],
     nicknames: [],
     messages: [],
@@ -191,6 +195,11 @@ function loadState(): AppState {
     if (!Array.isArray(parsed.categoryRules)) parsed.categoryRules = EXAMPLE_RULES
     if (!Array.isArray(parsed.customCategories)) parsed.customCategories = []
     if (!Array.isArray(parsed.hiddenCategories)) parsed.hiddenCategories = []
+    if (!Array.isArray(parsed.categoryNodes) || parsed.categoryNodes.length === 0) {
+      parsed.categoryNodes = DEMO_CATEGORY_NODES.map((node) => ({ ...node }))
+      const seeded = new Map(SEED.invoices.map((invoice) => [invoice.id, invoice.categoryId]))
+      parsed.invoices = parsed.invoices.map((invoice) => ({ ...invoice, categoryId: invoice.categoryId ?? seeded.get(invoice.id) }))
+    }
     if (!Array.isArray(parsed.partyProfiles)) parsed.partyProfiles = []
     if (!Array.isArray(parsed.nicknames)) parsed.nicknames = []
     parsed.onboarding = normalizeOnboarding(parsed.onboarding)
@@ -228,6 +237,12 @@ type Action =
   | { type: 'create-category'; name: string; side: 'gasto' | 'ingreso' }
   | { type: 'rename-category'; from: string; to: string }
   | { type: 'delete-category'; name: string }
+  | { type: 'add-category-node'; name: string; side: 'gasto' | 'ingreso'; parentId: string | null; icon: CategoryIcon }
+  | { type: 'rename-category-node'; id: string; name: string }
+  | { type: 'move-category-node'; id: string; parentId: string | null }
+  | { type: 'set-category-icon'; id: string; icon: CategoryIcon }
+  | { type: 'remove-category-node'; id: string; moveTo: string | null }
+  | { type: 'set-invoice-category'; invoiceId: string; categoryId: string | null }
   | { type: 'delete-rule'; rfc: string }
   | { type: 'save-profile'; profile: PartyProfile }
   | { type: 'nickname'; rfc: string; apodo: string; skipped: boolean }
@@ -310,8 +325,73 @@ function reducer(state: AppState, action: Action): AppState {
       }
     case 'save-rule':
       return { ...state, categoryRules: upsertRule(state.categoryRules, action) }
-    case 'create-category':
-      return { ...state, customCategories: addCategory(state.customCategories, action.name, action.side), hiddenCategories: state.hiddenCategories.filter((item) => item !== action.name.trim()) }
+    case 'create-category': {
+      const name = action.name.trim()
+      const exists = state.categoryNodes.some((node) => node.parentId === null && node.side === action.side && node.name.localeCompare(name, 'es-MX', { sensitivity: 'accent' }) === 0)
+      const categoryNodes = exists || !name ? state.categoryNodes : [...state.categoryNodes, { id: uid('cat'), name, side: action.side, parentId: null, icon: 'tag' as const }]
+      return {
+        ...state,
+        customCategories: addCategory(state.customCategories, action.name, action.side),
+        hiddenCategories: state.hiddenCategories.filter((item) => item !== name),
+        categoryNodes,
+      }
+    }
+    case 'add-category-node': {
+      const name = action.name.trim()
+      if (!name) return state
+      if (action.parentId) {
+        const parent = categoryNode(state.categoryNodes, action.parentId)
+        if (!parent || parent.side !== action.side) return state
+        let depth = 1
+        let cursor: CategoryNode | undefined = parent
+        while (cursor?.parentId) {
+          depth += 1
+          cursor = categoryNode(state.categoryNodes, cursor.parentId)
+        }
+        if (depth >= 3) return state
+      }
+      return {
+        ...state,
+        categoryNodes: [...state.categoryNodes, { id: uid('cat'), name, side: action.side, parentId: action.parentId, icon: action.icon }],
+      }
+    }
+    case 'rename-category-node': {
+      const name = action.name.trim()
+      if (!name) return state
+      return { ...state, categoryNodes: state.categoryNodes.map((node) => (node.id === action.id ? { ...node, name } : node)) }
+    }
+    case 'move-category-node': {
+      const node = categoryNode(state.categoryNodes, action.id)
+      if (!node) return state
+      if (action.parentId) {
+        const parent = categoryNode(state.categoryNodes, action.parentId)
+        if (!parent || parent.side !== node.side) return state
+        if (subtreeIds(state.categoryNodes, node.id).includes(parent.id)) return state
+      }
+      return { ...state, categoryNodes: state.categoryNodes.map((item) => (item.id === node.id ? { ...item, parentId: action.parentId } : item)) }
+    }
+    case 'set-category-icon':
+      return { ...state, categoryNodes: state.categoryNodes.map((node) => (node.id === action.id ? { ...node, icon: action.icon } : node)) }
+    case 'remove-category-node': {
+      const doomed = new Set(subtreeIds(state.categoryNodes, action.id))
+      if (action.moveTo && doomed.has(action.moveTo)) return state
+      const names = new Set(state.categoryNodes.filter((node) => doomed.has(node.id)).map((node) => node.name))
+      return {
+        ...state,
+        categoryNodes: state.categoryNodes.filter((node) => !doomed.has(node.id)),
+        invoices: state.invoices.map((invoice) => (invoice.categoryId && doomed.has(invoice.categoryId) ? { ...invoice, categoryId: action.moveTo ?? undefined } : invoice)),
+        categoryRules: state.categoryRules.flatMap((rule) => {
+          if (!doomed.has(rule.category) && !names.has(rule.category)) return [rule]
+          if (!action.moveTo) return []
+          return [{ ...rule, category: action.moveTo }]
+        }),
+      }
+    }
+    case 'set-invoice-category':
+      return {
+        ...state,
+        invoices: state.invoices.map((invoice) => (invoice.id === action.invoiceId ? { ...invoice, categoryId: action.categoryId ?? undefined } : invoice)),
+      }
     case 'rename-category':
       return renameCategory(state, action.from, action.to)
     case 'delete-category':
@@ -500,6 +580,12 @@ type StoreValue = {
   createCategory: (name: string, side: 'gasto' | 'ingreso') => void
   renameCategory: (from: string, to: string) => void
   deleteCategory: (name: string) => void
+  addCategoryNode: (name: string, side: 'gasto' | 'ingreso', parentId: string | null, icon: CategoryIcon) => void
+  renameCategoryNode: (id: string, name: string) => void
+  moveCategoryNode: (id: string, parentId: string | null) => void
+  setCategoryIcon: (id: string, icon: CategoryIcon) => void
+  removeCategoryNode: (id: string, moveTo: string | null) => void
+  setInvoiceCategory: (invoiceId: string, categoryId: string | null) => void
   deleteRule: (rfc: string) => void
   saveProfile: (profile: PartyProfile) => void
   saveNickname: (rfc: string, apodo: string, skipped?: boolean) => void
@@ -621,6 +707,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       createCategory: (name, side) => dispatch({ type: 'create-category', name, side }),
       renameCategory: (from, to) => dispatch({ type: 'rename-category', from, to }),
       deleteCategory: (name) => dispatch({ type: 'delete-category', name }),
+      addCategoryNode: (name, side, parentId, icon) => dispatch({ type: 'add-category-node', name, side, parentId, icon }),
+      renameCategoryNode: (id, name) => dispatch({ type: 'rename-category-node', id, name }),
+      moveCategoryNode: (id, parentId) => dispatch({ type: 'move-category-node', id, parentId }),
+      setCategoryIcon: (id, icon) => dispatch({ type: 'set-category-icon', id, icon }),
+      removeCategoryNode: (id, moveTo) => dispatch({ type: 'remove-category-node', id, moveTo }),
+      setInvoiceCategory: (invoiceId, categoryId) => dispatch({ type: 'set-invoice-category', invoiceId, categoryId }),
       deleteRule: (rfc) => dispatch({ type: 'delete-rule', rfc }),
       saveProfile: (profile) => dispatch({ type: 'save-profile', profile }),
       saveNickname: (rfc, apodo, skipped = false) => dispatch({ type: 'nickname', rfc, apodo, skipped }),

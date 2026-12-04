@@ -28,6 +28,30 @@ export type CustomCategory = {
   side: 'gasto' | 'ingreso'
 }
 
+export type CategoryIcon =
+  | 'tag'
+  | 'cart'
+  | 'store'
+  | 'bag'
+  | 'truck'
+  | 'pin'
+  | 'fuel'
+  | 'wrench'
+  | 'car'
+  | 'cog'
+  | 'users'
+  | 'box'
+  | 'building'
+  | 'bank'
+
+export type CategoryNode = {
+  id: string
+  name: string
+  side: 'gasto' | 'ingreso'
+  parentId: string | null
+  icon: CategoryIcon
+}
+
 export type PartyProfile = {
   rfc: string
   razonSocial: string
@@ -58,6 +82,7 @@ export type Invoice = {
   formaPago: string
   cancelDate?: string
   cancelMotivo?: CancelMotivo
+  categoryId?: string
 }
 
 export type Movement = {
@@ -188,6 +213,7 @@ export type AppState = {
   categoryRules: CategoryRule[]
   customCategories: CustomCategory[]
   hiddenCategories: string[]
+  categoryNodes: CategoryNode[]
   partyProfiles: PartyProfile[]
   nicknames: PartyNickname[]
   messages: ChatMessage[]

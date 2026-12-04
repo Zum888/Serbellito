@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { categoryPath } from '../categories'
 import { ACCOUNTS, USO_CFDI, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
   exactPaymentIds,
@@ -445,7 +446,7 @@ function SelectionSummary({ selected, pending }: { selected: number; pending: nu
 }
 
 export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; panel?: boolean; onClose?: () => void; onNext?: () => void }) {
-  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf } = useStore()
+  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf, setInvoiceCategory } = useStore()
   const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState(false)
   const [picked, setPicked] = useState<string[] | null>(null)
@@ -637,6 +638,26 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
         <div>
           <dt>Forma de pago</dt>
           <dd>{formaLabel(invoice.formaPago)}</dd>
+        </div>
+        <div>
+          <dt>Categoría</dt>
+          <dd>
+            <select
+              className="sat-cat"
+              aria-label="Categoría de la factura"
+              value={invoice.categoryId ?? ''}
+              onChange={(event) => setInvoiceCategory(invoice.id, event.target.value || null)}
+            >
+              <option value="">Sin categoría</option>
+              {state.categoryNodes
+                .filter((node) => node.side === (invoice.direction === 'emitida' ? 'ingreso' : 'gasto'))
+                .map((node) => (
+                  <option key={node.id} value={node.id}>
+                    {categoryPath(state.categoryNodes, node.id)}
+                  </option>
+                ))}
+            </select>
+          </dd>
         </div>
         <div>
           <dt>Método de pago</dt>
