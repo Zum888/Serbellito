@@ -49,6 +49,26 @@ export function freshOnboarding(): OnboardingState {
   return { step: 'gate', sat: 'pending', bank: 'pending', bankFile: '', bankAdded: 0, profile: { ...EMPTY_PROFILE } }
 }
 
+function textField(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function profileFrom(value: Partial<OnboardingProfile> | undefined): OnboardingProfile {
+  const source = value ?? {}
+  return {
+    name: textField(source.name),
+    email: textField(source.email),
+    phone: textField(source.phone),
+    rfc: textField(source.rfc),
+    razon: textField(source.razon),
+    comercial: textField(source.comercial),
+    tipo: source.tipo === 'fisica' || source.tipo === 'moral' ? source.tipo : '',
+    web: textField(source.web),
+    companyEmail: textField(source.companyEmail),
+    companyPhone: textField(source.companyPhone),
+  }
+}
+
 function normalizeOnboarding(value: OnboardingState | undefined): OnboardingState {
   const base = freshOnboarding()
   if (!value || typeof value !== 'object') return base
@@ -59,7 +79,7 @@ function normalizeOnboarding(value: OnboardingState | undefined): OnboardingStat
     bank: value.bank === 'example' || value.bank === 'file' || value.bank === 'skipped' ? value.bank : 'pending',
     bankFile: typeof value.bankFile === 'string' ? value.bankFile : '',
     bankAdded: typeof value.bankAdded === 'number' ? value.bankAdded : 0,
-    profile: { ...EMPTY_PROFILE, ...(value.profile ?? {}) },
+    profile: profileFrom(value.profile),
   }
 }
 
@@ -539,7 +559,7 @@ function reducer(state: AppState, action: Action): AppState {
       const next = {
         ...state.onboarding,
         ...action.patch,
-        profile: { ...state.onboarding.profile, ...action.patch.profile },
+        profile: profileFrom({ ...state.onboarding.profile, ...action.patch.profile }),
       }
       const entering = next.step === 'done' && state.onboarding.step !== 'done'
       return {

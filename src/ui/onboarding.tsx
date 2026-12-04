@@ -25,8 +25,6 @@ const OSCAR = {
   name: 'Óscar',
   email: 'oscar@distribuidoralacentral.mx',
   phone: '33 1555 0140',
-  password: 'Central2026',
-  ciec: 'CiecDemo2026',
 }
 
 type Stage = 'gate' | 'account' | 'company' | 'sat' | 'bank' | 'summary'
@@ -183,11 +181,19 @@ function Panel({ title, lede, skip, children }: { title: string; lede?: string; 
 function Account({ initial }: { initial: 'login' | 'signup' }) {
   const { state, patchOnboarding } = useStore()
   const [email, setEmail] = useState(state.onboarding.profile.email)
+  const [password, setPassword] = useState('')
+  const [hint, setHint] = useState('')
   const [mode, setMode] = useState(initial)
   const type = useTyper()
   const login = mode === 'login'
 
   function continueAccount() {
+    if (!password.trim()) {
+      setHint('Escribe una contraseña para continuar.')
+      return
+    }
+    setPassword('')
+    setHint('')
     clearOnboardingQuery()
     if (login) {
       patchOnboarding({ step: 'done', profile: { email: email.trim() } })
@@ -253,13 +259,39 @@ function Account({ initial }: { initial: 'login' | 'signup' }) {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
+            <label className="entry-mail">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              <input
+                type="password"
+                value={password}
+                autoComplete="off"
+                placeholder="Contraseña"
+                aria-label="Contraseña"
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  if (hint) setHint('')
+                }}
+              />
+            </label>
+            {hint && <p className="field-hint">{hint}</p>}
             <button type="submit" className="entry-go" data-testid="account-next">
               Continuar
             </button>
           </form>
           <p className="entry-switch">
             {login ? '¿No tienes cuenta? ' : '¿Ya tienes cuenta? '}
-            <button type="button" data-testid="gate-login" onClick={() => setMode(login ? 'signup' : 'login')}>
+            <button
+              type="button"
+              data-testid="gate-login"
+              onClick={() => {
+                setPassword('')
+                setHint('')
+                setMode(login ? 'signup' : 'login')
+              }}
+            >
               {login ? 'Crea una' : 'Inicia sesión'}
             </button>
           </p>
@@ -462,10 +494,12 @@ function Sat() {
   }, [running, beat, jobs.length, patchOnboarding])
 
   function start() {
-    if (!rfc.trim() || !password) {
+    const typed = password.trim()
+    if (!rfc.trim() || !typed) {
       setHint('Escribe el RFC y la contraseña CIEC para simular la consulta. También puedes saltar.')
       return
     }
+    setPassword('')
     setHint('')
     setBeat(1)
     setRunning(true)
@@ -492,34 +526,40 @@ function Sat() {
       }
     >
       {!running ? (
-        <form
-          className="pill-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            start()
-          }}
-        >
+        <>
+          <p className="sat-demo" role="note">
+            Demo: esta versión no se conecta al SAT y no sirve para datos reales. Es solo para construir. No escribas tu
+            contraseña real.
+          </p>
+          <form
+            className="pill-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              start()
+            }}
+          >
           <label className="field">
             RFC
             <input value={rfc} onChange={(event) => setRfc(event.target.value)} />
           </label>
           <label className="field">
             Contraseña CIEC
-            <input type="password" value={password} autoComplete="off" onChange={(event) => setPassword(event.target.value)} />
+            <input
+              type="password"
+              value={password}
+              autoComplete="off"
+              onChange={(event) => setPassword(event.target.value)}
+            />
           </label>
           {hint && <p className="field-error">{hint}</p>}
           <FillButton
-            onClick={() =>
-              type([
-                { write: setRfc, value: state.onboarding.profile.rfc || DEMO_COMPANY.rfc },
-                { write: setPassword, value: OSCAR.ciec },
-              ])
-            }
+            onClick={() => type([{ write: setRfc, value: state.onboarding.profile.rfc || DEMO_COMPANY.rfc }])}
           />
           <button type="submit" className="btn primary" data-testid="sat-next">
             Continuar
           </button>
-        </form>
+          </form>
+        </>
       ) : (
         <WorkList jobs={jobs} beat={beat} testId="sat-run" />
       )}
