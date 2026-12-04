@@ -295,7 +295,9 @@ td .complete { display: flex; margin-top: 2px; font-size: 12px; font-weight: 650
   background: #f3f1ee;
   font-size: 13px;
 }
-.sat-strips { display: flex; flex-direction: column; gap: 8px; margin-top: 22px; }
+.sat-complements { margin-top: 22px; }
+.sat-complements h2 { font-size: 18px; margin: 0 0 4px; }
+.sat-strips { display: flex; flex-direction: column; gap: 8px; }
 .sat-strip {
   display: flex;
   align-items: center;

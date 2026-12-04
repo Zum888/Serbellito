@@ -538,11 +538,17 @@ function InvoiceDetail({ id }: { id: string }) {
         </div>
       </dl>
       {hasComplement && (
-        <div className="sat-strips">
+        <section className="sat-complements">
+          <h2>Complementos de pago</h2>
+          <p className="sat-sub">
+            {docs.length} {docs.length === 1 ? 'complemento' : 'complementos'} · {money(docs.reduce((sum, doc) => sum + doc.amount, 0))} pagados de{' '}
+            {money(invoice.total)}
+          </p>
+          <div className="sat-strips">
           {docs.map((doc) => (
             <div key={doc.id} className="sat-strip">
               <p>
-                <strong>{doc.folio}</strong>
+                <strong>Complemento de pago · {doc.folio}</strong>
                 <span>{formatDate(doc.fecha)}</span>
                 <span>UUID {shortUuid(doc.uuid)}</span>
                 <span className="sat-amt">{money(doc.amount)} MXN</span>
@@ -552,7 +558,8 @@ function InvoiceDetail({ id }: { id: string }) {
               </button>
             </div>
           ))}
-        </div>
+          </div>
+        </section>
       )}
       {(hasComplement ? applied.length > 0 : true) && <hr className="sat-rule" />}
       {(hasComplement ? applied.length > 0 : true) && (
