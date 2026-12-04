@@ -415,7 +415,7 @@ function accountLine(accountId: string, concept: string): string {
   return `${account?.bank ?? 'Cuenta'} ${tail}`.trim()
 }
 
-function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; panel?: boolean; onClose?: () => void; onNext?: () => void }) {
+export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; panel?: boolean; onClose?: () => void; onNext?: () => void }) {
   const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf } = useStore()
   const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState(false)

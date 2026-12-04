@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import {
+  ACCOUNTS,
   CUSTOMERS,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
@@ -8,13 +9,16 @@ import {
   categoryLabel,
   partyByRfc,
   partyMatches,
+  usoLabel,
   type Party,
 } from '../catalog'
-import { movementRfc, partyLedgers, partyMovements, paymentStatus } from '../domain'
+import { listStatus, movementRfc, partyLedgers, partyMovements, pendingBalance } from '../domain'
+import type { InvoiceListStatus } from '../domain'
 import { formatDate, money, norm } from '../format'
 import { SEED } from '../seed'
 import { useStore } from '../store'
-import type { PartyNickname, PartyProfile } from '../types'
+import type { Application, Invoice, Movement, PartyNickname, PartyProfile } from '../types'
+import { InvoiceDetail } from './facturas'
 
 const demoRfcs = new Set(SEED.invoices.map((invoice) => invoice.rfc))
 for (const movement of SEED.movements) {
@@ -108,7 +112,7 @@ function PartyList({ onTour }: { onTour: () => void }) {
 }
 
 function PartyNick({ rfc, legal, asking }: { rfc: string; legal: string; asking: boolean }) {
-  const { state, saveNickname } = useStore()
+  const { state, saveNickname, openDetail } = useStore()
   const record = nicknameOf(rfc, state.nicknames)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(record?.apodo ?? '')
@@ -146,15 +150,9 @@ function PartyNick({ rfc, legal, asking }: { rfc: string; legal: string; asking:
   }
 
   return (
-    <li className="nick-row" data-testid={`nick-${rfc}`}>
+    <li className="nick-row" data-testid={`nick-${rfc}`} onClick={() => openDetail({ type: 'party', id: rfc })}>
       <div className="nick-name">
-        {hasApodo ? (
-          <button type="button" className="nick-name-hit" onClick={start}>
-            <strong>{shown}</strong>
-          </button>
-        ) : (
-          <strong>{shown}</strong>
-        )}
+        <strong>{shown}</strong>
         {hasApodo && (
           <>
             <span className="nick-sep" aria-hidden="true">·</span>
@@ -169,7 +167,7 @@ function PartyNick({ rfc, legal, asking }: { rfc: string; legal: string; asking:
       </div>
       {hasApodo && <p className="nick-rfc">{rfc}</p>}
       {showEditor && (
-        <div className="nick-edit">
+        <div className="nick-edit" onClick={(event) => event.stopPropagation()}>
           {firstTime && <span className="nick-ask">¿Cómo le llamas?</span>}
           <input
             value={draft}
@@ -257,25 +255,102 @@ function NicknameTour({ onClose }: { onClose: () => void }) {
   )
 }
 
+const PARTY_STATUS: Record<InvoiceListStatus, string> = {
+  conciliada: 'Conciliada',
+  por_confirmar: 'Por confirmar',
+  sin_vincular: 'Sin vincular',
+  sin_complemento: 'Sin complemento',
+}
+
+const INVOICE_FILTERS: { id: 'todas' | InvoiceListStatus; label: string }[] = [
+  { id: 'todas', label: 'Todas' },
+  { id: 'conciliada', label: 'Conciliadas' },
+  { id: 'por_confirmar', label: 'Por confirmar' },
+  { id: 'sin_vincular', label: 'Sin vincular' },
+  { id: 'sin_complemento', label: 'Sin complemento' },
+]
+
+const MOVE_FILTERS: { id: 'todas' | 'conciliada' | 'por_confirmar' | 'sin_vincular'; label: string }[] = [
+  { id: 'todas', label: 'Todas' },
+  { id: 'conciliada', label: 'Conciliados' },
+  { id: 'por_confirmar', label: 'Por confirmar' },
+  { id: 'sin_vincular', label: 'Sin vincular' },
+]
+
+function usoLine(code: string): string {
+  const label = usoLabel(code)
+  if (label === code) return code
+  return `${code} · ${label.slice(code.length).trim()}`
+}
+
+function bankName(accountId: string): string {
+  return ACCOUNTS.find((item) => item.id === accountId)?.bank ?? 'Banco'
+}
+
+function moveStatus(movement: Movement, applications: Application[]): 'conciliada' | 'por_confirmar' | 'sin_vincular' {
+  const linked = applications.some((item) => item.movementId === movement.id)
+  if (linked && movement.reconciliation === 'confirmada') return 'conciliada'
+  if (movement.reconciliation === 'por_revisar' || linked) return 'por_confirmar'
+  return 'sin_vincular'
+}
+
+function moveLabel(status: 'conciliada' | 'por_confirmar' | 'sin_vincular'): string {
+  if (status === 'conciliada') return 'Conciliado'
+  if (status === 'por_confirmar') return 'Por confirmar'
+  return 'Sin vincular'
+}
+
+function textHits(query: string, text: string): boolean {
+  const q = norm(query.trim())
+  if (!q) return true
+  const digits = q.replace(/\D/g, '')
+  return norm(text).includes(q) || (digits.length >= 2 && text.replace(/\D/g, '').includes(digits))
+}
+
+function needsReconcile(invoice: Invoice, movements: Movement[], applications: Application[]): boolean {
+  if (invoice.vigencia === 'cancelado') return false
+  const status = listStatus(invoice, movements, applications)
+  return status === 'por_confirmar' || status === 'sin_vincular'
+}
+
 function PartyDetail({ rfc }: { rfc: string }) {
-  const { state, closeDetail, openDetail, saveProfile, saveRule, createCategory } = useStore()
+  const { state, closeDetail, saveNickname, saveProfile, saveRule, createCategory } = useStore()
   const party = shownParty(rfc, state.partyProfiles)
+  const savedApodo = nicknameOf(rfc, state.nicknames)?.apodo.trim() ?? ''
   const [razonSocial, setRazonSocial] = useState(party?.razonSocial ?? '')
   const [nombreComercial, setNombreComercial] = useState(party?.nombreComercial ?? '')
   const [subnombre, setSubnombre] = useState(party?.subnombre ?? '')
   const [picked, setPicked] = useState('')
   const [freshName, setFreshName] = useState('')
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [editingNick, setEditingNick] = useState(false)
+  const [nickDraft, setNickDraft] = useState(savedApodo)
+  const [tab, setTab] = useState<'facturas' | 'movimientos'>('facturas')
+  const [invoiceQuery, setInvoiceQuery] = useState('')
+  const [invoiceFilter, setInvoiceFilter] = useState<(typeof INVOICE_FILTERS)[number]['id']>('todas')
+  const [invoiceMenu, setInvoiceMenu] = useState(false)
+  const [moveQuery, setMoveQuery] = useState('')
+  const [moveFilter, setMoveFilter] = useState<(typeof MOVE_FILTERS)[number]['id']>('todas')
+  const [moveMenu, setMoveMenu] = useState(false)
+  const [dateDesc, setDateDesc] = useState(true)
+  const [panelId, setPanelId] = useState<string | null>(null)
   if (!party) {
     return (
       <div className="page">
-        <button type="button" className="btn quiet" onClick={closeDetail}>
-          ← Volver
+        <button type="button" className="party-back" onClick={closeDetail}>
+          ← Clientes y proveedores
         </button>
         <p>No encontré ese RFC.</p>
       </div>
     )
   }
-  const side: 'gasto' | 'ingreso' = CUSTOMERS.some((item) => item.rfc === rfc) && !SUPPLIERS.some((item) => item.rfc === rfc) ? 'ingreso' : 'gasto'
+  const razon = party.razonSocial
+  const apodo = savedApodo
+  const showApodo = Boolean(apodo) && apodo.toLocaleLowerCase('es-MX') !== razon.toLocaleLowerCase('es-MX')
+  const tipo = CUSTOMERS.some((item) => item.rfc === rfc) && !SUPPLIERS.some((item) => item.rfc === rfc) ? 'Cliente' : 'Proveedor'
+  const side: 'gasto' | 'ingreso' = tipo === 'Cliente' ? 'ingreso' : 'gasto'
   const rule = state.categoryRules.find((item) => item.rfc === rfc)
   const choices = [
     ...new Set([
@@ -287,12 +362,36 @@ function PartyDetail({ rfc }: { rfc: string }) {
   const selected = picked || rule?.category || choices[0] || ''
   const invoices = state.invoices
     .filter((invoice) => invoice.rfc === rfc && invoice.vigencia === 'vigente')
-    .sort((a, b) => b.issueDate.localeCompare(a.issueDate))
+    .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || a.folio.localeCompare(b.folio, 'es-MX'))
+  const vigentes = invoices
+  const facturado = vigentes.reduce((sum, invoice) => sum + invoice.total, 0)
+  const porConciliar = vigentes.reduce((sum, invoice) => sum + pendingBalance(invoice, state.applications), 0)
+  const conciliado = Math.max(0, facturado - porConciliar)
+  const doneRatio = facturado > 0 ? conciliado / facturado : 0
   const movements = partyMovements(rfc, state.movements, state.invoices, state.applications)
+  const invoiceRows = invoices.filter((invoice) => {
+    const status = listStatus(invoice, state.movements, state.applications)
+    if (invoiceFilter !== 'todas' && status !== invoiceFilter) return false
+    const uso = usoLine(invoice.usoCfdi)
+    return textHits(invoiceQuery, `${invoice.folio} ${uso} ${invoice.metodo} ${money(invoice.total)}`)
+  })
+  const shownInvoices = dateDesc ? invoiceRows : [...invoiceRows].reverse()
+  const moveRows = movements.filter((movement) => {
+    const status = moveStatus(movement, state.applications)
+    if (moveFilter !== 'todas' && status !== moveFilter) return false
+    const amount = movement.cargo || movement.abono
+    return textHits(moveQuery, `${movement.concept} ${bankName(movement.accountId)} ${money(amount)}`)
+  })
+  const panelIndex = shownInvoices.findIndex((invoice) => invoice.id === panelId)
+  const nextPending = panelId
+    ? shownInvoices.find((invoice, index) => index > panelIndex && needsReconcile(invoice, state.movements, state.applications)) ??
+      shownInvoices.find((invoice) => invoice.id !== panelId && needsReconcile(invoice, state.movements, state.applications))
+    : undefined
 
   function saveIdentity(event: FormEvent) {
     event.preventDefault()
     saveProfile({ rfc, razonSocial, nombreComercial, subnombre })
+    setEditingProfile(false)
   }
 
   function saveAlways(event: FormEvent) {
@@ -306,95 +405,367 @@ function PartyDetail({ rfc }: { rfc: string }) {
     setPicked(category)
   }
 
+  function saveNick() {
+    const next = nickDraft.trim()
+    saveNickname(rfc, next, next.length === 0)
+    setNickDraft(next)
+    setEditingNick(false)
+  }
+
+  function onNickKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      saveNick()
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setNickDraft(savedApodo)
+      setEditingNick(false)
+    }
+  }
+
+  function copyRfc() {
+    const done = () => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    }
+    if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(rfc).then(done).catch(done)
+    else done()
+    setMenu(false)
+  }
+
   return (
-    <div className="page detail">
-      <button type="button" className="btn quiet" onClick={closeDetail}>
-        ← Volver
-      </button>
-      <h1>{subnombre || party.subnombre}</h1>
-      <p className="muted">RFC {party.rfc}</p>
-      <form className="rule-form" onSubmit={saveIdentity}>
-        <div className="rule-grid">
-          <label className="field">
-            <span>Razón social</span>
-            <input value={razonSocial} onChange={(event) => setRazonSocial(event.target.value)} />
-          </label>
-          <label className="field">
-            <span>Nombre comercial</span>
-            <input value={nombreComercial} onChange={(event) => setNombreComercial(event.target.value)} />
-          </label>
-          <label className="field">
-            <span>Subnombre</span>
-            <input value={subnombre} onChange={(event) => setSubnombre(event.target.value)} />
-          </label>
-          <button type="submit" className="btn quiet">
-            Guardar datos
+    <div className={`facturas-split${panelId ? ' open' : ''}`}>
+      <div className="page party-sheet" data-testid="party-detail">
+        <button type="button" className="party-back" onClick={closeDetail}>
+          ← Clientes y proveedores
+        </button>
+        <div className="party-idline">
+          <div className="party-headname">
+            {editingNick ? (
+              <div className="party-nick">
+                <input value={nickDraft} aria-label="Apodo" placeholder="Apodo" autoFocus onChange={(event) => setNickDraft(event.target.value)} onKeyDown={onNickKey} />
+                <button type="button" className="party-check" aria-label="Guardar apodo" onMouseDown={(event) => event.preventDefault()} onClick={saveNick}>
+                  ✓
+                </button>
+              </div>
+            ) : (
+              <>
+                <h1>{showApodo ? apodo : razon}</h1>
+                <button
+                  type="button"
+                  className="party-pencil"
+                  aria-label="Editar apodo"
+                  onClick={() => {
+                    setNickDraft(savedApodo)
+                    setEditingNick(true)
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 20h4l10.5-10.5-4-4L4 16v4zM13.5 6.5l4 4" />
+                  </svg>
+                </button>
+                {showApodo && (
+                  <>
+                    <span className="nick-sep" aria-hidden="true">·</span>
+                    <strong className="party-razon">{razon}</strong>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+          <div className="party-actions">
+            <button type="button" className="party-edit" onClick={() => setEditingProfile((value) => !value)}>
+              Editar
+            </button>
+            <div className="party-drop">
+              <button type="button" className="party-edit party-dots" aria-label="Más acciones" aria-expanded={menu} onClick={() => setMenu((value) => !value)}>
+                ⋯
+              </button>
+              {menu && (
+                <div className="sat-menu" role="menu">
+                  <button type="button" onClick={copyRfc}>
+                    {copied ? 'RFC copiado' : 'Copiar RFC'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        <p className="party-meta">
+          <span>RFC</span> {party.rfc} · {tipo}
+        </p>
+        {editingProfile && (
+          <form className="rule-form" onSubmit={saveIdentity}>
+            <div className="rule-grid">
+              <label className="field">
+                <span>Razón social</span>
+                <input value={razonSocial} onChange={(event) => setRazonSocial(event.target.value)} />
+              </label>
+              <label className="field">
+                <span>Nombre comercial</span>
+                <input value={nombreComercial} onChange={(event) => setNombreComercial(event.target.value)} />
+              </label>
+              <label className="field">
+                <span>Subnombre</span>
+                <input value={subnombre} onChange={(event) => setSubnombre(event.target.value)} />
+              </label>
+              <button type="submit" className="btn quiet">
+                Guardar datos
+              </button>
+            </div>
+          </form>
+        )}
+        {editingProfile && (
+          <form className="rule-form" onSubmit={saveAlways}>
+            <h2>{side === 'gasto' ? 'Categoría de gasto' : 'Concepto de ingreso'}</h2>
+            <p className="muted">{rule ? `Siempre: ${categoryLabel(rule.category)}` : 'Todavía no hay una regla para este RFC.'}</p>
+            <div className="rule-grid">
+              <label className="field">
+                <span>Usar</span>
+                <select value={selected} onChange={(event) => setPicked(event.target.value)}>
+                  {choices.map((category) => (
+                    <option key={category} value={category}>
+                      {categoryLabel(category)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>O una categoría nueva</span>
+                <input value={freshName} placeholder={side === 'gasto' ? 'pago por construcción' : 'cobro de mostrador'} onChange={(event) => setFreshName(event.target.value)} />
+              </label>
+              <button type="submit" className="btn quiet">
+                Usar siempre para este RFC
+              </button>
+            </div>
+          </form>
+        )}
+        <div className="party-stats">
+          <div className="party-stat">
+            <span>Facturas</span>
+            <strong>{vigentes.length}</strong>
+          </div>
+          <div className="party-stat">
+            <span>Total facturado</span>
+            <strong>{money(facturado)} MXN</strong>
+          </div>
+          <div className="party-stat">
+            <span>Conciliado</span>
+            <strong>{money(conciliado)} MXN</strong>
+            <div className="party-meter green" aria-hidden="true">
+              <i style={{ width: `${Math.round(doneRatio * 100)}%` }} />
+            </div>
+          </div>
+          <div className="party-stat">
+            <span>Por conciliar</span>
+            <strong>{money(porConciliar)} MXN</strong>
+            <div className="party-meter gray" aria-hidden="true">
+              <i style={{ width: `${Math.round((1 - doneRatio) * 100)}%` }} />
+            </div>
+          </div>
+        </div>
+        <div className="tabs party-tabs">
+          <button type="button" className={tab === 'facturas' ? 'on' : ''} onClick={() => setTab('facturas')}>
+            Facturas
+          </button>
+          <button type="button" className={tab === 'movimientos' ? 'on' : ''} onClick={() => setTab('movimientos')}>
+            Movimientos bancarios
           </button>
         </div>
-      </form>
-      <form className="rule-form" onSubmit={saveAlways}>
-        <h2>{side === 'gasto' ? 'Categoría de gasto' : 'Concepto de ingreso'}</h2>
-        <p className="muted">{rule ? `Siempre: ${categoryLabel(rule.category)}` : 'Todavía no hay una regla para este RFC.'}</p>
-        <div className="rule-grid">
-          <label className="field">
-            <span>Usar</span>
-            <select value={selected} onChange={(event) => setPicked(event.target.value)}>
-              {choices.map((category) => (
-                <option key={category} value={category}>
-                  {categoryLabel(category)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>O una categoría nueva</span>
-            <input value={freshName} placeholder={side === 'gasto' ? 'pago por construcción' : 'cobro de mostrador'} onChange={(event) => setFreshName(event.target.value)} />
-          </label>
-          <button type="submit" className="btn quiet">
-            Usar siempre para este RFC
-          </button>
-        </div>
-      </form>
-      <div className="unmatched-cols">
-        <div>
-          <h2>Facturas</h2>
-          {invoices.length === 0 ? (
-            <p className="muted">Sin facturas vigentes.</p>
-          ) : (
-            <ul className="thin-list">
-              {invoices.map((invoice) => (
-                <li key={invoice.id}>
-                  <button type="button" onClick={() => openDetail({ type: 'invoice', id: invoice.id })}>
-                    <strong>{invoice.folio}</strong>
-                    <span>
-                      {formatDate(invoice.issueDate)} · {money(invoice.total)} · {paymentStatus(invoice, state.applications) === 'pagada' ? 'Pagada' : paymentStatus(invoice, state.applications) === 'parcial' ? 'Parcial' : 'Sin pago'}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div>
-          <h2>Movimientos</h2>
-          {movements.length === 0 ? (
-            <p className="muted">Sin movimientos ligados.</p>
-          ) : (
-            <ul className="thin-list">
-              {movements.map((movement) => (
-                <li key={movement.id}>
-                  <button type="button" onClick={() => openDetail({ type: 'movement', id: movement.id })}>
-                    <strong>{formatDate(movement.date)}</strong>
-                    <span>
-                      {movement.concept} · {money(movement.cargo || movement.abono)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {tab === 'facturas' ? (
+          <section>
+            <div className="party-bar">
+              <h2>Facturas ({shownInvoices.length})</h2>
+              <div className="party-controls">
+                <label className="party-search">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="6" />
+                    <path d="M16 16l4 4" />
+                  </svg>
+                  <input value={invoiceQuery} placeholder="Buscar por folio, monto o uso CFDI" onChange={(event) => setInvoiceQuery(event.target.value)} />
+                </label>
+                <FilterMenu label={INVOICE_FILTERS.find((item) => item.id === invoiceFilter)?.label ?? 'Todas'} open={invoiceMenu} onToggle={() => setInvoiceMenu((value) => !value)}>
+                  {INVOICE_FILTERS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setInvoiceFilter(item.id)
+                        setInvoiceMenu(false)
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </FilterMenu>
+              </div>
+            </div>
+            {shownInvoices.length === 0 ? (
+              <p className="muted">Ninguna factura coincide.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className={`party-table invoices${panelId ? ' compact' : ''}`}>
+                  <thead>
+                    <tr>
+                      <th>Folio</th>
+                      {!panelId && (
+                        <th>
+                          <button type="button" className="sort" onClick={() => setDateDesc((value) => !value)}>
+                            Fecha {dateDesc ? '↓' : '↑'}
+                          </button>
+                        </th>
+                      )}
+                      {!panelId && <th>Uso CFDI</th>}
+                      {!panelId && <th>Método</th>}
+                      <th className="num">Monto</th>
+                      {!panelId && <th className="col-mark">Banco</th>}
+                      {!panelId && <th className="col-mark">Complemento</th>}
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownInvoices.map((invoice) => {
+                      const status = listStatus(invoice, state.movements, state.applications)
+                      const linked = state.applications.some((item) => item.invoiceId === invoice.id)
+                      const suggested = state.movements.some((item) => item.reconciliation === 'por_revisar' && item.suggestionIds.includes(invoice.id))
+                      const bank = linked ? 'green' : suggested ? 'amber' : 'dash'
+                      const complement = invoice.complemento === 'recibido' ? 'green' : 'dash'
+                      const uso = usoLine(invoice.usoCfdi)
+                      return (
+                        <tr key={invoice.id} className={`click${panelId === invoice.id ? ' selected' : ''}`} onClick={() => setPanelId(invoice.id)}>
+                          <td>
+                            <strong>{invoice.folio}</strong>
+                          </td>
+                          {!panelId && <td>{formatDate(invoice.issueDate)}</td>}
+                          {!panelId && (
+                            <td className="col-uso" title={uso}>
+                              <span className="cell-clip">{uso}</span>
+                            </td>
+                          )}
+                          {!panelId && (
+                            <td>
+                              <span className="metodo-pill">{invoice.metodo}</span>
+                            </td>
+                          )}
+                          <td className="num">{money(invoice.total)} MXN</td>
+                          {!panelId && (
+                            <td className="col-mark">{bank === 'dash' ? <span className="dash">—</span> : <i className={`mark ${bank}`} aria-hidden="true" />}</td>
+                          )}
+                          {!panelId && (
+                            <td className="col-mark">
+                              {complement === 'dash' ? <span className="dash">—</span> : <i className={`mark ${complement}`} aria-hidden="true" />}
+                            </td>
+                          )}
+                          <td>
+                            <span className={`estado ${status}`}>
+                              {status === 'conciliada' && <i aria-hidden="true">✓</i>}
+                              {PARTY_STATUS[status]}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ) : (
+          <section>
+            <div className="party-bar">
+              <h2>Movimientos bancarios ({moveRows.length})</h2>
+              <div className="party-controls">
+                <label className="party-search">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="6" />
+                    <path d="M16 16l4 4" />
+                  </svg>
+                  <input value={moveQuery} placeholder="Buscar por descripción o importe" onChange={(event) => setMoveQuery(event.target.value)} />
+                </label>
+                <FilterMenu label={MOVE_FILTERS.find((item) => item.id === moveFilter)?.label ?? 'Todas'} open={moveMenu} onToggle={() => setMoveMenu((value) => !value)}>
+                  {MOVE_FILTERS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setMoveFilter(item.id)
+                        setMoveMenu(false)
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </FilterMenu>
+              </div>
+            </div>
+            {moveRows.length === 0 ? (
+              <p className="muted">Ningún movimiento coincide.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="party-table moves">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Banco</th>
+                      <th>Descripción</th>
+                      <th className="num">Monto</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {moveRows.map((movement) => {
+                      const status = moveStatus(movement, state.applications)
+                      const amount = movement.cargo || movement.abono
+                      return (
+                        <tr key={movement.id}>
+                          <td>{formatDate(movement.date)}</td>
+                          <td>{bankName(movement.accountId)}</td>
+                          <td className="party-desc">{movement.concept}</td>
+                          <td className="num">{money(amount)} MXN</td>
+                          <td>
+                            <span className={`estado ${status}`}>
+                              {status === 'conciliada' && <i aria-hidden="true">✓</i>}
+                              {moveLabel(status)}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </div>
+      {panelId && (
+        <InvoiceDetail
+          key={panelId}
+          id={panelId}
+          panel
+          onClose={() => setPanelId(null)}
+          onNext={nextPending ? () => setPanelId(nextPending.id) : undefined}
+        />
+      )}
+    </div>
+  )
+}
+
+function FilterMenu({ label, open, onToggle, children }: { label: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div className="party-drop">
+      <button type="button" className="party-filter" aria-expanded={open} onClick={onToggle}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16l-6 7v5l-4 2v-7z" />
+        </svg>
+        {label}
+      </button>
+      {open && (
+        <div className="sat-menu" role="menu">
+          {children}
+        </div>
+      )}
     </div>
   )
 }
