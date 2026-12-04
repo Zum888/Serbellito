@@ -322,7 +322,7 @@ export function Inicio() {
     return (
       <div className="stage-wrap">
         <div className="stage">
-          <h1 data-testid="greeting">Buenas tardes, Óscar</h1>
+          <h1 data-testid="greeting">Hola Padrinazo !!</h1>
           <p className="lede">Hay una transferencia que me gustaría revisar contigo</p>
           <Composer />
           <div className="flow-launch">

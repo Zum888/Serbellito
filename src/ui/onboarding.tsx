@@ -21,10 +21,10 @@ export function onboardingQuery(): boolean {
   return new URLSearchParams(window.location.search).get('onboarding') === '1'
 }
 
-const OSCAR = {
-  name: 'Óscar',
-  email: 'oscar@distribuidoralacentral.mx',
-  phone: '33 1555 0140',
+const DEMO_USER = {
+  name: 'Padrinazo',
+  email: 'padrinazo@demo.com',
+  phone: '33 0000 0000',
 }
 
 type Stage = 'gate' | 'account' | 'company' | 'sat' | 'bank' | 'summary'
@@ -299,7 +299,7 @@ function Account({ initial }: { initial: 'login' | 'signup' }) {
             type="button"
             className="fill-user"
             data-testid="fill-as-user"
-            onClick={() => type([{ write: setEmail, value: OSCAR.email }])}
+            onClick={() => type([{ write: setEmail, value: DEMO_USER.email }])}
           >
             Rellenar como el usuario
           </button>

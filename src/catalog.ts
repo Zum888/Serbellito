@@ -5,7 +5,7 @@ export const COMPANY = {
   name: 'Distribuidora La Central',
   shortPlace: 'Bodega en Guadalajara',
   rfc: 'DLC980214AB3',
-  user: 'Óscar',
+  user: 'Padrinazo',
   address: 'Calle de la Bodega 120, Col. Industrial, Guadalajara, Jalisco, C.P. 44940',
   regimen: 'General de Ley Personas Morales',
   status: 'Activo',
