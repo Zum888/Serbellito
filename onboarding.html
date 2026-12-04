@@ -150,32 +150,12 @@
             <li>37 movimientos encontrados</li>
           </ol>
           <p class="sr-only" aria-live="polite"></p>
-          <div class="ob__result" hidden>
-            <ul class="ob__moves">
-              <li><span>02 nov · SPEI recibido</span><b>$12,500.00</b></li>
-              <li><span>15 nov · Transferencia</span><b>$8,915.80</b></li>
-              <li><span>25 nov · Pago con tarjeta</span><b>$4,312.40</b></li>
-              <li><span>28 nov · SPEI</span><b>$9,860.00</b></li>
-            </ul>
-            <button class="cta" type="button" id="banco-seguir">Continuar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-          </div>
+          <div class="ob__result" hidden></div>
         </div>
         <p class="ob__fine">Demostración: el estado de cuenta y los movimientos son ficticios.</p>
         <div class="ob__links ob__links--end">
           <button class="ob__link" type="button" id="saltar">Saltar</button>
         </div>
-      </section>
-
-      <section class="ob__step ob__done" id="paso-listo" aria-labelledby="t-listo" hidden>
-        <svg class="ob__check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23"/><path d="M15 24.5l6 6 12-13"/></svg>
-        <h1 class="ob__title" id="t-listo" tabindex="-1">Listo</h1>
-        <p class="ob__lead">Tu cuenta de demostración está preparada.</p>
-        <ul class="ob__summary">
-          <li><span>Empresa</span><b id="r-empresa"></b></li>
-          <li><span>SAT</span><b>128 facturas CFDI</b></li>
-          <li><span>Banco</span><b id="r-banco"></b></li>
-        </ul>
-        <a class="cta" href="app.html?listo=1">Ir al inicio <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </section>
     </div>
     <p class="ob__note">Demostración: los datos no se guardan ni se envían.</p>
@@ -188,12 +168,11 @@
       var $ = function (id) { return document.getElementById(id); };
       var sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
       var nombres = ["Correo", "Código", "Empresa", "SAT", "Banco"];
-      var pasos = ["paso-correo", "paso-codigo", "paso-empresa", "paso-sat", "paso-banco", "paso-listo"].map($);
+      var pasos = ["paso-correo", "paso-codigo", "paso-empresa", "paso-sat", "paso-banco"].map($);
       var indicador = document.querySelectorAll(".ob__progress li");
       var auto = $("auto");
       var actual = 0;
       var corriendo = false;
-      var banco = "";
       var reloj;
 
       function ir(n, foco) {
@@ -205,8 +184,7 @@
           if (i === n) li.setAttribute("aria-current", "step");
           else li.removeAttribute("aria-current");
         });
-        $("paso-texto").textContent = n < 5 ? "Paso " + (n + 1) + " de 5 · " + nombres[n] : "Registro completo";
-        auto.hidden = n === 5;
+        $("paso-texto").textContent = "Paso " + (n + 1) + " de " + nombres.length + " · " + nombres[n];
         function mostrar() {
           sale.hidden = true;
           sale.classList.remove("is-out");
@@ -396,9 +374,10 @@
           if (i === etapas.length) {
             corriendo = false;
             auto.disabled = false;
+            if (alTerminar && alTerminar() === false) return;
             resultado.hidden = false;
-            resultado.querySelector(".cta").focus();
-            if (alTerminar) alTerminar();
+            var seguir = resultado.querySelector(".cta");
+            if (seguir) seguir.focus();
             return;
           }
           etapas[i].className = "is-active";
@@ -425,7 +404,7 @@
         var tam = bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
         $("archivo-info").textContent = nombre + " · " + tam;
         $("banco-campos").hidden = true;
-        simular($("banco-run"), function () { banco = "37 movimientos"; });
+        simular($("banco-run"), entrar);
       }
 
       function simulado() { leer("estado-de-cuenta-demo-nov-2026.pdf", 1258291); }
@@ -448,14 +427,12 @@
       });
       $("simular").addEventListener("click", simulado);
 
-      function terminar() {
-        $("r-empresa").textContent = $("empresa").value.trim();
-        $("r-banco").textContent = banco || "Omitido";
-        ir(5);
+      function entrar() {
+        location.assign("app.html?listo=1");
+        return false;
       }
-      $("banco-seguir").addEventListener("click", terminar);
       $("saltar").addEventListener("click", function () {
-        if (!corriendo) terminar();
+        if (!corriendo) entrar();
       });
 
       auto.addEventListener("click", function () {
