@@ -299,7 +299,7 @@ type Action =
   | { type: 'place-category-node'; id: string; parentId: string | null; beforeId: string | null }
   | { type: 'set-category-icon'; id: string; icon: CategoryIcon }
   | { type: 'remove-category-node'; id: string; moveTo: string | null }
-  | { type: 'set-invoice-category'; invoiceId: string; categoryId: string | null }
+  | { type: 'set-invoice-category'; invoiceId: string; categoryId: string | null; rfcAll?: boolean }
   | { type: 'delete-rule'; rfc: string }
   | { type: 'save-profile'; profile: PartyProfile }
   | { type: 'nickname'; rfc: string; apodo: string; skipped: boolean }
@@ -478,11 +478,18 @@ function reducer(state: AppState, action: Action): AppState {
         }),
       }
     }
-    case 'set-invoice-category':
+    case 'set-invoice-category': {
+      const current = state.invoices.find((invoice) => invoice.id === action.invoiceId)
+      if (!current) return state
       return {
         ...state,
-        invoices: state.invoices.map((invoice) => (invoice.id === action.invoiceId ? { ...invoice, categoryId: action.categoryId ?? undefined } : invoice)),
+        invoices: state.invoices.map((invoice) => {
+          const sameRfc = action.rfcAll && invoice.rfc === current.rfc && invoice.direction === current.direction
+          if (invoice.id !== action.invoiceId && !sameRfc) return invoice
+          return { ...invoice, categoryId: action.categoryId ?? undefined }
+        }),
       }
+    }
     case 'rename-category':
       return renameCategory(state, action.from, action.to)
     case 'delete-category':
@@ -734,7 +741,7 @@ type StoreValue = {
   placeCategoryNode: (id: string, parentId: string | null, beforeId: string | null) => void
   setCategoryIcon: (id: string, icon: CategoryIcon) => void
   removeCategoryNode: (id: string, moveTo: string | null) => void
-  setInvoiceCategory: (invoiceId: string, categoryId: string | null) => void
+  setInvoiceCategory: (invoiceId: string, categoryId: string | null, rfcAll?: boolean) => void
   deleteRule: (rfc: string) => void
   saveProfile: (profile: PartyProfile) => void
   saveNickname: (rfc: string, apodo: string, skipped?: boolean) => void
@@ -864,7 +871,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       placeCategoryNode: (id, parentId, beforeId) => dispatch({ type: 'place-category-node', id, parentId, beforeId }),
       setCategoryIcon: (id, icon) => dispatch({ type: 'set-category-icon', id, icon }),
       removeCategoryNode: (id, moveTo) => dispatch({ type: 'remove-category-node', id, moveTo }),
-      setInvoiceCategory: (invoiceId, categoryId) => dispatch({ type: 'set-invoice-category', invoiceId, categoryId }),
+      setInvoiceCategory: (invoiceId, categoryId, rfcAll) => dispatch({ type: 'set-invoice-category', invoiceId, categoryId, rfcAll }),
       deleteRule: (rfc) => dispatch({ type: 'delete-rule', rfc }),
       saveProfile: (profile) => dispatch({ type: 'save-profile', profile }),
       saveNickname: (rfc, apodo, skipped = false) => dispatch({ type: 'nickname', rfc, apodo, skipped }),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { categoryPath } from '../categories'
+import { CategoryPick } from './category-pick'
 import { ACCOUNTS, USO_CFDI, formaLabel, partyByName, partyByRfc, usoLabel } from '../catalog'
 import {
   exactPaymentIds,
@@ -686,21 +686,12 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
         <div>
           <dt>Categoría</dt>
           <dd>
-            <select
-              className="sat-cat"
-              aria-label="Categoría de la factura"
-              value={invoice.categoryId ?? ''}
-              onChange={(event) => setInvoiceCategory(invoice.id, event.target.value || null)}
-            >
-              <option value="">Sin categoría</option>
-              {state.categoryNodes
-                .filter((node) => node.side === (invoice.direction === 'emitida' ? 'ingreso' : 'gasto'))
-                .map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {categoryPath(state.categoryNodes, node.id)}
-                  </option>
-                ))}
-            </select>
+            <CategoryPick
+              invoice={invoice}
+              invoices={state.invoices}
+              nodes={state.categoryNodes}
+              onChoose={(categoryId, rfcAll) => setInvoiceCategory(invoice.id, categoryId, rfcAll)}
+            />
           </dd>
         </div>
         <div>
