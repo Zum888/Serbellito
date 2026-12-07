@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión — Serbell</title>
+  <meta name="description" content="Inicio de sesión de demostración de Serbell.">
+  <meta name="theme-color" content="#FEFAF2">
+  <link rel="icon" href="assets/images/serbell-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/onboarding.css">
+</head>
+<body class="onboarding is-auth">
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <main class="ob">
+    <form class="ob__card cg" id="login" novalidate>
+      <img class="cg__logo" src="assets/images/serbell-logo.svg" alt="Serbell" width="154" height="28">
+      <h1 class="cg__title">Iniciar sesión</h1>
+      <label class="cg__label" for="correo">Correo electrónico</label>
+      <input class="cg__input" id="correo" type="email" autocomplete="username" aria-describedby="e-correo">
+      <p class="cg__error" id="e-correo" aria-live="polite"></p>
+      <label class="cg__label" for="clave">Contraseña</label>
+      <input class="cg__input" id="clave" type="password" autocomplete="current-password" aria-describedby="e-clave">
+      <p class="cg__error" id="e-clave" aria-live="polite"></p>
+      <a class="cg__forgot" href="login.html">¿Ha olvidado su contraseña?</a>
+      <button class="cg__submit" type="submit">Iniciar sesión</button>
+      <p class="cg__switch">¿No tiene una cuenta? <a href="onboarding.html">Crear cuenta</a></p>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById("login");
+      var correo = document.getElementById("correo");
+      var clave = document.getElementById("clave");
+
+      function error(campo, mensaje) {
+        document.getElementById("e-" + campo).textContent = mensaje;
+        document.getElementById(campo).setAttribute("aria-invalid", mensaje ? "true" : "false");
+        return !mensaje;
+      }
+
+      [correo, clave].forEach(function (campo) {
+        campo.addEventListener("input", function () {
+          if (campo.getAttribute("aria-invalid") === "true") error(campo.id, "");
+        });
+      });
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var valor = correo.value.trim();
+        var okCorreo = error("correo", !valor ? "Escribe tu correo electrónico." :
+          /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor) ? "" : "Revisa el formato, por ejemplo nombre@empresa.com.");
+        var okClave = error("clave", !clave.value ? "Escribe tu contraseña." :
+          clave.value.length >= 8 ? "" : "La contraseña debe tener al menos 8 caracteres.");
+        if (!okCorreo) return correo.focus();
+        if (!okClave) return clave.focus();
+        location.assign("app.html?login=1");
+      });
+    })();
+  </script>
+</body>
+</html>

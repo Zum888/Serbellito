@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="css/onboarding.css">
   <script type="module" src="js/main.js"></script>
 </head>
-<body class="onboarding">
+<body class="onboarding is-auth">
   <svg hidden>
     <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
@@ -24,7 +24,7 @@
     <a class="nav__brand" href="index.html" aria-label="Serbell, inicio">
       <img src="assets/images/serbell-logo.svg" alt="Serbell" width="165" height="30">
     </a>
-    <a class="nav__login" href="app.html?login=1">
+    <a class="nav__login" href="login.html">
       Iniciar sesión
       <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
     </a>
@@ -44,36 +44,28 @@
         <li>Banco</li>
       </ol>
 
-      <form class="ob__step" id="paso-correo" novalidate aria-labelledby="t-correo">
-        <h1 class="ob__title" id="t-correo" tabindex="-1">Crea tu cuenta</h1>
-        <p class="ob__lead">Empieza con tu correo electrónico.</p>
-        <label class="ob__label" for="correo">Correo electrónico</label>
-        <input class="ob__input" id="correo" type="email" autocomplete="email" placeholder="nombre@empresa.com" aria-describedby="e-correo">
-        <p class="ob__error" id="e-correo" aria-live="polite"></p>
-        <button class="cta" type="submit">Continuar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      <form class="ob__step cg" id="paso-correo" novalidate aria-labelledby="t-correo">
+        <img class="cg__logo" src="assets/images/serbell-logo.svg" alt="Serbell" width="154" height="28">
+        <h1 class="cg__title" id="t-correo" tabindex="-1">Crear cuenta</h1>
+        <label class="cg__label" for="correo">Correo electrónico</label>
+        <input class="cg__input" id="correo" type="email" autocomplete="username" aria-describedby="e-correo">
+        <p class="cg__error" id="e-correo" aria-live="polite"></p>
+        <label class="cg__label" for="clave">Contraseña</label>
+        <input class="cg__input" id="clave" type="password" autocomplete="new-password" aria-describedby="e-clave">
+        <p class="cg__error" id="e-clave" aria-live="polite"></p>
+        <button class="cg__submit" type="submit">Crear cuenta</button>
+        <p class="cg__switch">¿Ya tiene una cuenta? <a href="login.html">Iniciar sesión</a></p>
       </form>
 
-      <form class="ob__step" id="paso-codigo" novalidate aria-labelledby="t-codigo" hidden>
-        <h1 class="ob__title" id="t-codigo" tabindex="-1">Verifica tu correo</h1>
-        <p class="ob__lead">Escribe el código de 6 dígitos para <b id="correo-destino"></b>.</p>
-        <p class="ob__fine ob__fine--top">Demostración: no se envía ningún correo; sirve cualquier código de 6 dígitos.</p>
-        <fieldset class="ob__otp" aria-describedby="e-codigo">
-          <legend class="ob__label">Código de verificación</legend>
-          <div class="ob__digits">
-            <input class="ob__digit" inputmode="numeric" autocomplete="one-time-code" aria-label="Dígito 1 de 6">
-            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 2 de 6">
-            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 3 de 6">
-            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 4 de 6">
-            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 5 de 6">
-            <input class="ob__digit" inputmode="numeric" aria-label="Dígito 6 de 6">
-          </div>
-        </fieldset>
-        <p class="ob__error" id="e-codigo" aria-live="polite"></p>
-        <button class="cta" type="submit">Verificar <svg class="icon-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-        <div class="ob__links">
-          <button class="ob__link" type="button" id="reenviar" disabled>Reenviar código</button>
-          <button class="ob__link" type="button" id="cambiar">Cambiar correo</button>
-        </div>
+      <form class="ob__step cg" id="paso-codigo" novalidate aria-labelledby="t-codigo" hidden>
+        <img class="cg__logo" src="assets/images/serbell-logo.svg" alt="Serbell" width="154" height="28">
+        <h1 class="cg__title" id="t-codigo" tabindex="-1">Confirme su cuenta</h1>
+        <p class="cg__desc">Hemos enviado un código por correo electrónico a <b id="correo-destino"></b>. Introdúzcalo a continuación para confirmar su cuenta.</p>
+        <label class="cg__label" for="codigo">Código de verificación</label>
+        <input class="cg__input" id="codigo" inputmode="numeric" autocomplete="one-time-code" aria-describedby="e-codigo">
+        <p class="cg__error" id="e-codigo" aria-live="polite"></p>
+        <button class="cg__submit" type="submit">Confirmar cuenta</button>
+        <button class="cg__forgot" type="button" id="reenviar">Reenviar código</button>
       </form>
 
       <form class="ob__step" id="paso-empresa" novalidate aria-labelledby="t-empresa" hidden>
@@ -172,12 +164,12 @@
       var auto = $("auto");
       var actual = 0;
       var corriendo = false;
-      var reloj;
 
       function ir(n, foco) {
         var sale = pasos[actual];
         var entra = pasos[n];
         actual = n;
+        document.body.classList.toggle("is-auth", n < 2);
         Array.prototype.forEach.call(indicador, function (li, i) {
           li.classList.toggle("is-done", i < n);
           if (i === n) li.setAttribute("aria-current", "step");
@@ -188,7 +180,7 @@
           sale.hidden = true;
           sale.classList.remove("is-out");
           entra.hidden = false;
-          (foco || entra.querySelector(".ob__title")).focus();
+          (foco || entra.querySelector("h1")).focus();
         }
         if (sinMovimiento) return mostrar();
         sale.classList.add("is-out");
@@ -206,90 +198,45 @@
         return !mensaje;
       }
 
-      Array.prototype.forEach.call(document.querySelectorAll(".ob__input"), function (campo) {
+      Array.prototype.forEach.call(document.querySelectorAll(".ob__input, .cg__input"), function (campo) {
         campo.addEventListener("input", function () {
           if (campo.getAttribute("aria-invalid") === "true") error(campo.id, "");
         });
       });
 
       var correo = $("correo");
-      var otp = document.querySelector(".ob__otp");
-      var digitos = Array.prototype.slice.call(document.querySelectorAll(".ob__digit"));
+      var clave = $("clave");
+      var codigo = $("codigo");
 
       pasos[0].addEventListener("submit", function (e) {
         e.preventDefault();
         var valor = correo.value.trim();
-        var ok = error("correo", !valor ? "Escribe tu correo electrónico." :
+        var okCorreo = error("correo", !valor ? "Escribe tu correo electrónico." :
           /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor) ? "" : "Revisa el formato, por ejemplo nombre@empresa.com.");
-        if (!ok) return correo.focus();
+        var okClave = error("clave", !clave.value ? "Escribe tu contraseña." :
+          clave.value.length >= 8 ? "" : "La contraseña debe tener al menos 8 caracteres.");
+        if (!okCorreo) return correo.focus();
+        if (!okClave) return clave.focus();
         $("correo-destino").textContent = valor;
-        digitos.forEach(function (d) { d.value = ""; });
-        error("codigo", "", otp);
-        cuenta();
-        ir(1, digitos[0]);
-      });
-
-      function repartir(desde, texto) {
-        if (otp.getAttribute("aria-invalid") === "true") error("codigo", "", otp);
-        var numeros = texto.replace(/\D/g, "").slice(0, 6 - desde).split("");
-        numeros.forEach(function (n, i) { digitos[desde + i].value = n; });
-        digitos[Math.min(desde + numeros.length, 5)].focus();
-      }
-
-      digitos.forEach(function (d, i) {
-        d.addEventListener("input", function () {
-          var valor = d.value;
-          d.value = "";
-          if (valor) repartir(i, valor);
-        });
-        d.addEventListener("keydown", function (e) {
-          if (e.key === "Backspace" && !d.value && i > 0) {
-            e.preventDefault();
-            digitos[i - 1].value = "";
-            digitos[i - 1].focus();
-          } else if (e.key === "ArrowLeft" && i > 0) digitos[i - 1].focus();
-          else if (e.key === "ArrowRight" && i < 5) digitos[i + 1].focus();
-        });
-        d.addEventListener("focus", function () { d.select(); });
+        codigo.value = "";
+        error("codigo", "");
+        ir(1, codigo);
       });
 
       pasos[1].addEventListener("submit", function (e) {
         e.preventDefault();
-        var faltan = digitos.findIndex(function (d) { return !d.value; });
-        if (faltan > -1) {
-          error("codigo", "Escribe los 6 dígitos del código.", otp);
-          return digitos[faltan].focus();
+        var valor = codigo.value.trim();
+        if (!/^\d{6}$/.test(valor)) {
+          error("codigo", "Escribe el código de 6 dígitos.");
+          return codigo.focus();
         }
-        error("codigo", "", otp);
-        clearInterval(reloj);
+        error("codigo", "");
         ir(2);
       });
 
-      var reenviar = $("reenviar");
-      function cuenta() {
-        var restante = 30;
-        clearInterval(reloj);
-        reenviar.disabled = true;
-        function pintar() { reenviar.textContent = "Reenviar código en 0:" + String(restante).padStart(2, "0"); }
-        pintar();
-        reloj = setInterval(function () {
-          restante -= 1;
-          if (restante > 0) return pintar();
-          clearInterval(reloj);
-          reenviar.disabled = false;
-          reenviar.textContent = "Reenviar código";
-        }, 1000);
-      }
-
-      reenviar.addEventListener("click", function () {
-        cuenta();
-        $("e-codigo").textContent = "Código reenviado (demostración: no se envió ningún correo).";
-        digitos[0].focus();
-      });
-
-      $("cambiar").addEventListener("click", function () {
-        clearInterval(reloj);
-        ir(0, correo);
+      $("reenviar").addEventListener("click", function () {
+        error("codigo", "");
+        codigo.focus();
       });
 
       var DEMO = {
@@ -424,12 +371,8 @@
       });
 
       auto.addEventListener("click", function () {
-        if (actual === 0) {
-          correo.value = "demo@ejemplo.com";
-          error("correo", "");
-        } else if (actual === 1) {
-          repartir(0, "482915");
-        } else if (actual === 2) {
+        if (actual < 2) return;
+        if (actual === 2) {
           datosEmpresa();
         } else if (actual === 3 && !$("sat-campos").hidden) {
           datosSat();

@@ -452,3 +452,162 @@ body.onboarding .backdrop {
   .ob__step.is-out,
   .ob__step.is-in { transform: none; }
 }
+
+/* Pantallas que imita Cognito Managed Login: login, crear cuenta y código.
+   Sin barra de pasos, sin tipografía propia y con fondo plano. */
+
+body.onboarding.is-auth {
+  font-family: "Amazon Ember", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+body.onboarding.is-auth .backdrop {
+  background: #FEFAF2;
+}
+
+body.onboarding.is-auth .backdrop::before,
+body.onboarding.is-auth .backdrop::after {
+  content: none;
+}
+
+body.onboarding.is-auth .nav,
+body.onboarding.is-auth .ob__top,
+body.onboarding.is-auth .ob__progress,
+body.onboarding.is-auth .ob__note,
+body.onboarding.is-auth .reset {
+  display: none;
+}
+
+body.onboarding.is-auth .ob {
+  padding-bottom: clamp(1rem, 4vw, 3rem);
+}
+
+body.onboarding.is-auth .ob__card {
+  width: min(100%, 25rem);
+  padding: 2rem 1.75rem 1.5rem;
+  border-color: #E7E2DA;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(15, 20, 30, .08);
+}
+
+.cg__logo {
+  width: auto;
+  height: 28px;
+  margin: 0 auto 1.35rem;
+}
+
+.cg__title {
+  margin: 0 0 1.25rem;
+  font-family: inherit;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.3;
+  color: #2C2A27;
+}
+
+.cg__title:focus { outline: none; }
+
+.cg__desc {
+  margin: -.45rem 0 1.15rem;
+  font-size: .875rem;
+  line-height: 1.5;
+  color: #414D5C;
+}
+
+.cg__desc b {
+  font-weight: 700;
+  color: #2C2A27;
+  overflow-wrap: anywhere;
+}
+
+.cg__label {
+  display: block;
+  margin: .85rem 0 .35rem;
+  font-size: .875rem;
+  font-weight: 700;
+  color: #2C2A27;
+}
+
+.cg__title + .cg__label,
+.cg__desc + .cg__label { margin-top: 0; }
+
+.cg__input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 .75rem;
+  font-family: inherit;
+  font-size: 1rem;
+  color: #2C2A27;
+  background: #fff;
+  border: 1px solid #7d8998;
+  border-radius: 8px;
+}
+
+.cg__input:focus {
+  outline: none;
+  border-color: #3B8BE6;
+  box-shadow: 0 0 0 1px #3B8BE6;
+}
+
+.cg__input[aria-invalid="true"] { border-color: #B3261E; }
+
+.cg__error {
+  min-height: 0;
+  margin: .3rem 0 0;
+  font-size: .75rem;
+  line-height: 1.35;
+  color: #B3261E;
+}
+
+.cg__error:empty { margin: 0; }
+
+.cg__forgot {
+  display: inline-block;
+  margin: .55rem 0 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 400;
+  color: #3B8BE6;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button.cg__forgot {
+  display: block;
+  width: 100%;
+  margin-top: .9rem;
+  text-align: center;
+}
+
+.cg__forgot:hover { color: #234D79; }
+
+.cg__submit {
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  margin-top: 1.15rem;
+  padding: 0 1rem;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+  background: #3B8BE6;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cg__submit:hover { background: #2F78C9; }
+.cg__submit:active { background: #234D79; }
+
+.cg__switch {
+  margin: 1.15rem 0 0;
+  text-align: center;
+  font-size: .875rem;
+  color: #2C2A27;
+}
+
+.cg__switch a { color: #3B8BE6; }
+.cg__switch a:hover { color: #234D79; }

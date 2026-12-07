@@ -9,6 +9,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         pagina: resolve('index.html'),
+        login: resolve('login.html'),
         onboarding: resolve('onboarding.html'),
         aviso: resolve('aviso-de-privacidad.html'),
         app: resolve('app.html'),
