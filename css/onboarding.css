@@ -6,14 +6,9 @@ body.onboarding {
 
 body.onboarding .backdrop {
   background:
-    radial-gradient(42% 46% at 100% 0%, rgba(226, 196, 160, .45), transparent 68%),
-    radial-gradient(34% 38% at 0% 100%, rgba(74, 155, 240, .16), transparent 70%),
-    radial-gradient(40% 36% at 50% 40%, rgba(255, 255, 255, .7), transparent 72%),
-    #F3F4FA;
+    radial-gradient(46% 42% at 50% 34%, #fff 0%, rgba(255,255,255,.82) 42%, transparent 100%),
+    linear-gradient(180deg, #FEFAF2 0%, #F8F1E6 58%, #F6F5F3 100%);
 }
-
-body.onboarding .backdrop::before,
-body.onboarding .backdrop::after { content: none; }
 
 .ob {
   flex: 1;
@@ -92,9 +87,10 @@ body.onboarding .backdrop::after { content: none; }
 
 .ob__title {
   margin: 0;
+  font-family: Literata, Georgia, serif;
   font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  font-weight: 700;
-  letter-spacing: -.035em;
+  font-weight: 600;
+  letter-spacing: -.03em;
   line-height: 1.1;
   color: var(--ink);
 }
@@ -148,7 +144,7 @@ body.onboarding .backdrop::after { content: none; }
 .ob__input[aria-invalid="true"],
 .ob__otp[aria-invalid="true"] .ob__digit { border-color: #B3261E; }
 
-.ob__input::placeholder { color: #8A94A8; }
+.ob__input::placeholder { color: #8A8178; }
 .ob__input--mono { text-transform: uppercase; letter-spacing: .06em; }
 
 .ob__error,
@@ -254,10 +250,10 @@ body.onboarding .backdrop::after { content: none; }
   height: 3.25rem;
   margin: .35rem 0 1rem;
   padding: 0 1rem;
-  border: 1px dashed #c5cad6;
+  border: 1px dashed #D9D4CC;
   border-radius: 14px;
-  background: #F7F5F2;
-  color: #8a94a8;
+  background: #F6F5F3;
+  color: #8A8178;
   font-size: .875rem;
 }
 
@@ -303,7 +299,7 @@ body.onboarding .backdrop::after { content: none; }
   display: flex;
   align-items: center;
   gap: .7rem;
-  color: #9AA3B5;
+  color: #8A8178;
   transition: color .3s;
 }
 

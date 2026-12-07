@@ -1,7 +1,7 @@
 if (location.protocol === "file:") {
   const fuente = document.createElement("link");
   fuente.rel = "stylesheet";
-  fuente.href = "assets/fonts/inter-local.css";
+  fuente.href = "assets/fonts/local.css";
   document.head.append(fuente);
 }
 

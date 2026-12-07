@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Serbell — Inteligencia fiscal</title>
   <meta name="description" content="Consulta tus facturas del SAT y concilia tus movimientos bancarios. Todo en una plataforma inteligente.">
-  <meta name="theme-color" content="#F3F4FA">
+  <meta name="theme-color" content="#FEFAF2">
   <link rel="icon" href="assets/images/serbell-logo.svg" type="image/svg+xml">
-  <link rel="preload" href="assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/SourceSans3-400.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/literata-semibold.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -23,14 +24,14 @@
         <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
         <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3"/></filter>
         <radialGradient id="l-sheet" cx="0" cy="430" r="330" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#B8D0F6" stop-opacity=".95"/>
-          <stop offset=".55" stop-color="#D4DCF8" stop-opacity=".55"/>
-          <stop offset="1" stop-color="#E6E4FA" stop-opacity="0"/>
+          <stop offset="0" stop-color="#F0D2AE" stop-opacity=".95"/>
+          <stop offset=".55" stop-color="#F6E4CC" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#FEFAF2" stop-opacity="0"/>
         </radialGradient>
         <linearGradient id="l-under" x1="170" y1="560" x2="130" y2="690" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#C6F1FC" stop-opacity=".95"/>
-          <stop offset=".45" stop-color="#C3D2F7" stop-opacity=".5"/>
-          <stop offset="1" stop-color="#DCDDF8" stop-opacity="0"/>
+          <stop offset="0" stop-color="#F8E0C0" stop-opacity=".95"/>
+          <stop offset=".45" stop-color="#E8CBA8" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#F6F1E8" stop-opacity="0"/>
         </linearGradient>
         <linearGradient id="l-edge" x1="-20" y1="0" x2="440" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="#fff" stop-opacity=".7"/>
@@ -47,7 +48,7 @@
       <g filter="url(#soft)" mask="url(#l-mask)">
         <path d="M-40 180C40 250 60 290 80 330C130 425 190 515 250 560C290 590 320 602 380 608L200 590C120 568 50 530-40 480Z" fill="url(#l-sheet)"/>
         <path d="M-40 488C60 530 150 572 230 593C280 604 330 608 440 610L440 650C300 660 140 630-40 560Z" fill="url(#l-under)"/>
-        <ellipse cx="10" cy="505" rx="80" ry="34" transform="rotate(28 10 505)" fill="#D2F7FD" opacity=".9"/>
+        <ellipse cx="10" cy="505" rx="80" ry="34" transform="rotate(28 10 505)" fill="#FFE6C4" opacity=".9"/>
       </g>
       <g fill="none" stroke="url(#l-edge)" stroke-linecap="round">
         <path d="M-20 488C60 530 150 572 230 593C280 604 330 608 440 610" stroke-width="9" opacity=".55" filter="url(#glow)"/>
@@ -58,15 +59,15 @@
     <svg class="silk silk--right" viewBox="860 0 580 810" focusable="false">
       <defs>
         <linearGradient id="r-fold" x1="1290" y1="220" x2="1350" y2="400" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#CBEEFB" stop-opacity=".95"/>
-          <stop offset=".45" stop-color="#B6C8F5" stop-opacity=".75"/>
-          <stop offset=".85" stop-color="#D9CCF6" stop-opacity=".75"/>
-          <stop offset="1" stop-color="#EBD3F3" stop-opacity=".5"/>
+          <stop offset="0" stop-color="#F4D2A8" stop-opacity=".95"/>
+          <stop offset=".45" stop-color="#E7C49A" stop-opacity=".75"/>
+          <stop offset=".85" stop-color="#F0D0B0" stop-opacity=".75"/>
+          <stop offset="1" stop-color="#E8C4A4" stop-opacity=".5"/>
         </linearGradient>
         <linearGradient id="r-under" x1="1300" y1="390" x2="1240" y2="810" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#BCCBF5" stop-opacity=".6"/>
-          <stop offset=".6" stop-color="#CBD5F6" stop-opacity=".3"/>
-          <stop offset="1" stop-color="#DCE1F8" stop-opacity=".2"/>
+          <stop offset="0" stop-color="#E8D4BC" stop-opacity=".6"/>
+          <stop offset=".6" stop-color="#F3E6D4" stop-opacity=".3"/>
+          <stop offset="1" stop-color="#F6F1E8" stop-opacity=".2"/>
         </linearGradient>
         <linearGradient id="r-edge" x1="900" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="#fff" stop-opacity="0"/>
@@ -75,7 +76,7 @@
         </linearGradient>
         <linearGradient id="r-edge-b" x1="1100" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="#fff" stop-opacity="0"/>
-          <stop offset=".4" stop-color="#FDF6FF" stop-opacity=".95"/>
+          <stop offset=".4" stop-color="#FFF8EE" stop-opacity=".95"/>
           <stop offset="1" stop-color="#fff"/>
         </linearGradient>
         <linearGradient id="r-fade" x1="940" y1="0" x2="1180" y2="0" gradientUnits="userSpaceOnUse">
@@ -88,8 +89,8 @@
         <ellipse cx="1060" cy="470" rx="110" ry="26" transform="rotate(-30 1060 470)" fill="#fff" opacity=".8"/>
         <path d="M1120 385C1220 300 1330 190 1470 60L1470 335C1420 342 1390 352 1350 370C1290 400 1200 425 1120 455C1080 470 1040 480 1000 490Z" fill="url(#r-fold)"/>
         <path d="M1120 455C1200 425 1290 400 1350 370C1390 352 1420 342 1470 335L1470 830L960 830C1020 660 1070 520 1120 455Z" fill="url(#r-under)"/>
-        <ellipse cx="1255" cy="398" rx="85" ry="24" transform="rotate(-18 1255 398)" fill="#F1D3F2" opacity=".85"/>
-        <ellipse cx="1385" cy="170" rx="80" ry="22" transform="rotate(-42 1385 170)" fill="#D6F5FD" opacity=".9"/>
+        <ellipse cx="1255" cy="398" rx="85" ry="24" transform="rotate(-18 1255 398)" fill="#F3C99A" opacity=".85"/>
+        <ellipse cx="1385" cy="170" rx="80" ry="22" transform="rotate(-42 1385 170)" fill="#FFF1DC" opacity=".9"/>
       </g>
       <g fill="none" stroke="url(#r-edge)" stroke-linecap="round">
         <path d="M900 540C980 490 1060 430 1120 385C1220 300 1330 190 1460 75" stroke-width="10" opacity=".5" filter="url(#glow)"/>
