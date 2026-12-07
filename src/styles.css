@@ -2331,18 +2331,37 @@ tr.fresh { background: #f7f6f4; }
 .cat-pick-hero {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid #e7e0d6;
   border-radius: 12px;
   background: #fff;
   text-align: left;
+  cursor: pointer;
 }
 .cat-pick-hero.on { border-color: #3b8be6; background: rgba(59, 139, 230, 0.06); }
-.cat-pick-hero small { display: block; color: #746e67; font-size: 12px; font-weight: 560; }
-.cat-pick-hero strong { display: block; margin-top: 1px; color: #2c2a27; font-family: var(--serif); font-size: 18px; font-weight: 560; line-height: 1.15; }
-.cat-pick-hero em { display: block; margin-top: 2px; color: #746e67; font-size: 12.5px; font-style: normal; font-weight: 500; line-height: 1.35; }
+.cat-pick-hero .cat-pick-swatch { width: 26px; height: 26px; border-radius: 8px; }
+.cat-pick-hero-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cat-pick-hero-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cat-pick-hero small { color: #746e67; font-size: 11px; font-weight: 560; letter-spacing: 0.01em; }
+.cat-pick-hero strong { color: #2c2a27; font-family: var(--sans); font-size: 14.5px; font-weight: 650; line-height: 1.2; }
+.cat-pick-hero em { color: #746e67; font-size: 12px; font-style: normal; font-weight: 450; line-height: 1.3; }
+.cat-pick-use {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #3b8be6;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.cat-pick-use kbd { font-family: inherit; font-weight: 560; font-size: 12px; }
+.cat-pick-use:hover { background: #2f78c9; }
 .cat-pick-search {
   width: 100%;
   height: 34px;

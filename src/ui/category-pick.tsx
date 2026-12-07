@@ -535,20 +535,31 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
           style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
         >
           {!query.trim() && suggestion && (
-            <button
-              type="button"
+            <div
               className={`cat-pick-hero${nav.zone === 'hero' ? ' on' : ''}`}
               data-testid="category-hero"
               onMouseEnter={() => patch({ ...nav, zone: 'hero', activeId: suggestion.id })}
               onClick={() => choose(suggestion.id)}
             >
               <Swatch node={suggestion} nodes={nodes} side={side} />
-              <span>
-                <small>Serbell sugiere</small>
-                <strong>{suggestion.name}</strong>
+              <span className="cat-pick-hero-copy">
+                <span className="cat-pick-hero-line">
+                  <small>Serbell sugiere</small>
+                  <strong>{suggestion.name}</strong>
+                </span>
                 <em>{reasonFor(invoice, invoices, suggestion)}</em>
               </span>
-            </button>
+              <button
+                type="button"
+                className="cat-pick-use"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  choose(suggestion.id)
+                }}
+              >
+                Usar <kbd>↵</kbd>
+              </button>
+            </div>
           )}
           <input
             ref={searchRef}
