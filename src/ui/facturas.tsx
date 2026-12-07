@@ -483,7 +483,7 @@ function SelectionSummary({ selected, pending }: { selected: number; pending: nu
 }
 
 export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; panel?: boolean; onClose?: () => void; onNext?: () => void }) {
-  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf, setInvoiceCategory } = useStore()
+  const { state, closeDetail, confirmReconcile, undoReconcile, openPdf, downloadFile, pdf, setInvoiceCategory, restoreInvoiceCategories } = useStore()
   const [menu, setMenu] = useState(false)
   const [copied, setCopied] = useState(false)
   const [picked, setPicked] = useState<string[] | null>(null)
@@ -690,7 +690,9 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
               invoice={invoice}
               invoices={state.invoices}
               nodes={state.categoryNodes}
+              recentIds={state.recentCategoryIds ?? []}
               onChoose={(categoryId, rfcAll) => setInvoiceCategory(invoice.id, categoryId, rfcAll)}
+              onRestore={(changes, recentCategoryIds) => restoreInvoiceCategories(changes, recentCategoryIds)}
             />
           </dd>
         </div>

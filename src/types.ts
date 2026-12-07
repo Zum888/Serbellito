@@ -238,6 +238,7 @@ export type AppState = {
   invoiceTab: InvoiceTab
   invoiceFilters: InvoiceFilters
   attentionRun: AttentionRun | null
+  recentCategoryIds: string[]
 }
 
 export type AttentionItem = {

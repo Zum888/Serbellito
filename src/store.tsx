@@ -166,6 +166,17 @@ function upsertRule(rules: CategoryRule[], rule: CategoryRule): CategoryRule[] {
   return [...rules.filter((item) => item.rfc !== rule.rfc), { rfc: rule.rfc, side: rule.side, category }]
 }
 
+function seedRecents(invoices: AppState['invoices']): string[] {
+  const ids: string[] = []
+  const ordered = [...invoices].sort((a, b) => b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id))
+  for (const invoice of ordered) {
+    if (!invoice.categoryId || ids.includes(invoice.categoryId)) continue
+    ids.push(invoice.categoryId)
+    if (ids.length === 8) break
+  }
+  return ids
+}
+
 function freshState(): AppState {
   return {
     version: 3,
@@ -192,6 +203,7 @@ function freshState(): AppState {
     invoiceTab: 'todas',
     invoiceFilters: EMPTY_INVOICE_FILTERS,
     attentionRun: null,
+    recentCategoryIds: seedRecents(SEED.invoices),
   }
 }
 
@@ -258,6 +270,7 @@ function readStoredState(): AppState {
     if (!Array.isArray(parsed.partyProfiles)) parsed.partyProfiles = []
     if (!Array.isArray(parsed.nicknames)) parsed.nicknames = []
     parsed.attentionRun = null
+    if (!Array.isArray(parsed.recentCategoryIds)) parsed.recentCategoryIds = seedRecents(parsed.invoices)
     parsed.onboarding = normalizeOnboarding(parsed.onboarding)
     parsed.messages = []
     parsed.guided = null
@@ -300,6 +313,7 @@ type Action =
   | { type: 'set-category-icon'; id: string; icon: CategoryIcon }
   | { type: 'remove-category-node'; id: string; moveTo: string | null }
   | { type: 'set-invoice-category'; invoiceId: string; categoryId: string | null; rfcAll?: boolean }
+  | { type: 'restore-invoice-categories'; changes: Array<{ invoiceId: string; categoryId: string | null }>; recentCategoryIds: string[] }
   | { type: 'delete-rule'; rfc: string }
   | { type: 'save-profile'; profile: PartyProfile }
   | { type: 'nickname'; rfc: string; apodo: string; skipped: boolean }
@@ -481,13 +495,25 @@ function reducer(state: AppState, action: Action): AppState {
     case 'set-invoice-category': {
       const current = state.invoices.find((invoice) => invoice.id === action.invoiceId)
       if (!current) return state
+      const recent = action.categoryId
+        ? [action.categoryId, ...(state.recentCategoryIds ?? []).filter((id) => id !== action.categoryId)].slice(0, 8)
+        : state.recentCategoryIds ?? []
       return {
         ...state,
+        recentCategoryIds: recent,
         invoices: state.invoices.map((invoice) => {
           const sameRfc = action.rfcAll && invoice.rfc === current.rfc && invoice.direction === current.direction
           if (invoice.id !== action.invoiceId && !sameRfc) return invoice
           return { ...invoice, categoryId: action.categoryId ?? undefined }
         }),
+      }
+    }
+    case 'restore-invoice-categories': {
+      const next = new Map(action.changes.map((change) => [change.invoiceId, change.categoryId]))
+      return {
+        ...state,
+        recentCategoryIds: action.recentCategoryIds.slice(0, 8),
+        invoices: state.invoices.map((invoice) => (next.has(invoice.id) ? { ...invoice, categoryId: next.get(invoice.id) ?? undefined } : invoice)),
       }
     }
     case 'rename-category':
@@ -742,6 +768,7 @@ type StoreValue = {
   setCategoryIcon: (id: string, icon: CategoryIcon) => void
   removeCategoryNode: (id: string, moveTo: string | null) => void
   setInvoiceCategory: (invoiceId: string, categoryId: string | null, rfcAll?: boolean) => void
+  restoreInvoiceCategories: (changes: Array<{ invoiceId: string; categoryId: string | null }>, recentCategoryIds: string[]) => void
   deleteRule: (rfc: string) => void
   saveProfile: (profile: PartyProfile) => void
   saveNickname: (rfc: string, apodo: string, skipped?: boolean) => void
@@ -872,6 +899,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setCategoryIcon: (id, icon) => dispatch({ type: 'set-category-icon', id, icon }),
       removeCategoryNode: (id, moveTo) => dispatch({ type: 'remove-category-node', id, moveTo }),
       setInvoiceCategory: (invoiceId, categoryId, rfcAll) => dispatch({ type: 'set-invoice-category', invoiceId, categoryId, rfcAll }),
+      restoreInvoiceCategories: (changes, recentCategoryIds) => dispatch({ type: 'restore-invoice-categories', changes, recentCategoryIds }),
       deleteRule: (rfc) => dispatch({ type: 'delete-rule', rfc }),
       saveProfile: (profile) => dispatch({ type: 'save-profile', profile }),
       saveNickname: (rfc, apodo, skipped = false) => dispatch({ type: 'nickname', rfc, apodo, skipped }),
