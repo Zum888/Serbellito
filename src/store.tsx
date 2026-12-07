@@ -30,7 +30,7 @@ import type {
 } from './types'
 import { pendingBalance } from './domain'
 
-const KEY = 'serbellito.demo.v2'
+const KEY = 'serbellito.demo.v3'
 
 export const EMPTY_PROFILE: OnboardingProfile = {
   name: '',
@@ -168,7 +168,7 @@ function upsertRule(rules: CategoryRule[], rule: CategoryRule): CategoryRule[] {
 
 function freshState(): AppState {
   return {
-    version: 2,
+    version: 3,
     onboarding: freshOnboarding(),
     guided: null,
     categoryRules: EXAMPLE_RULES,
@@ -227,11 +227,13 @@ function loadState(): AppState {
 
 function readStoredState(): AppState {
   try {
+    localStorage.removeItem('serbellito.demo.v1')
+    localStorage.removeItem('serbellito.demo.v2')
     const raw = localStorage.getItem(KEY)
     if (!raw) return freshState()
     const parsed = JSON.parse(raw) as AppState
     if (
-      parsed.version !== 2 ||
+      parsed.version !== 3 ||
       parsed.invoices?.length !== SEED.invoices.length ||
       !Array.isArray(parsed.movements) ||
       parsed.movements.length !== SEED.movements.length ||

@@ -14,7 +14,7 @@ import { norm } from '../format'
 import { useStore } from '../store'
 import type { CategoryIcon, CategoryNode, Invoice } from '../types'
 
-const OPEN_AT_START = ['ing-ventas', 'ing-fletes', 'gas-operacion', 'gas-reparaciones']
+const OPEN_AT_START = ['ing-ventas', 'ing-mayoreo', 'ing-menudeo', 'gas-costo', 'gas-compras-nac', 'gas-operacion', 'gas-nomina', 'gas-flotilla']
 
 type Draft = {
   side: 'ingreso' | 'gasto'

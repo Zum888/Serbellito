@@ -214,7 +214,7 @@ export type AttentionRun = {
 }
 
 export type AppState = {
-  version: 2
+  version: 3
   onboarding: OnboardingState
   guided: GuidedFlow | null
   categoryRules: CategoryRule[]

@@ -1,4 +1,4 @@
-import { demoInvoiceCategory } from './categories'
+import { DEMO_CATEGORY_NODES, demoInvoiceCategory } from './categories'
 import { CUSTOMERS, PUE_FORMAS, SUPPLIERS } from './catalog'
 import {
   attentionItems,
@@ -945,8 +945,12 @@ function assertSeed(data: SeedData) {
   if (splitIssued.length !== 2) throw new Error('Split demo invoices')
   const withCategory = data.invoices.filter((item) => item.categoryId)
   if (withCategory.length < 20) throw new Error('Invoice categories')
-  if (!data.invoices.some((item) => item.categoryId === 'gas-gasolina')) throw new Error('Fuel invoices')
-  if (!data.invoices.some((item) => item.categoryId === 'ing-mayoreo')) throw new Error('Wholesale invoices')
+  const catalogIds = new Set(DEMO_CATEGORY_NODES.map((node) => node.id))
+  if (data.invoices.some((item) => item.categoryId && !catalogIds.has(item.categoryId))) throw new Error('Unknown invoice category')
+  if (!data.invoices.some((item) => item.categoryId === 'gas-diesel')) throw new Error('Fuel invoices')
+  if (!data.invoices.some((item) => item.categoryId === 'ing-mayoreo-abarrotes')) throw new Error('Wholesale invoices')
+  if (!data.invoices.some((item) => item.categoryId === 'gas-empaque')) throw new Error('Packaging invoices')
+  if (!data.invoices.some((item) => item.categoryId === 'ing-menudeo-mostrador')) throw new Error('Retail invoices')
   if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length + routeOut) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }

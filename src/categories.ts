@@ -21,35 +21,112 @@ export const CATEGORY_ICONS: CategoryIcon[] = [
 export const DEMO_CATEGORY_NODES: CategoryNode[] = [
   { id: 'ing-ventas', name: 'Ventas', side: 'ingreso', parentId: null, icon: 'cart' },
   { id: 'ing-mayoreo', name: 'Mayoreo', side: 'ingreso', parentId: 'ing-ventas', icon: 'store' },
+  { id: 'ing-mayoreo-abarrotes', name: 'Abarrotes', side: 'ingreso', parentId: 'ing-mayoreo', icon: 'box' },
+  { id: 'ing-mayoreo-despensa', name: 'Despensa', side: 'ingreso', parentId: 'ing-mayoreo', icon: 'bag' },
   { id: 'ing-menudeo', name: 'Menudeo', side: 'ingreso', parentId: 'ing-ventas', icon: 'bag' },
-  { id: 'ing-fletes', name: 'Fletes', side: 'ingreso', parentId: null, icon: 'truck' },
+  { id: 'ing-menudeo-mostrador', name: 'Mostrador', side: 'ingreso', parentId: 'ing-menudeo', icon: 'store' },
+  { id: 'ing-menudeo-ruta', name: 'Ruta', side: 'ingreso', parentId: 'ing-menudeo', icon: 'truck' },
+  { id: 'ing-linea', name: 'En línea', side: 'ingreso', parentId: 'ing-ventas', icon: 'cart' },
+  { id: 'ing-linea-market', name: 'Marketplace', side: 'ingreso', parentId: 'ing-linea', icon: 'tag' },
+  { id: 'ing-linea-pagina', name: 'Página propia', side: 'ingreso', parentId: 'ing-linea', icon: 'pin' },
+  { id: 'ing-fletes', name: 'Fletes cobrados', side: 'ingreso', parentId: null, icon: 'truck' },
   { id: 'ing-locales', name: 'Locales', side: 'ingreso', parentId: 'ing-fletes', icon: 'pin' },
   { id: 'ing-foraneos', name: 'Foráneos', side: 'ingreso', parentId: 'ing-fletes', icon: 'truck' },
-  { id: 'gas-operacion', name: 'Operación', side: 'gasto', parentId: null, icon: 'cog' },
-  { id: 'gas-gasolina', name: 'Gasolina', side: 'gasto', parentId: 'gas-operacion', icon: 'fuel' },
-  { id: 'gas-reparaciones', name: 'Reparaciones', side: 'gasto', parentId: 'gas-operacion', icon: 'wrench' },
-  { id: 'gas-vehiculos', name: 'Vehículos', side: 'gasto', parentId: 'gas-reparaciones', icon: 'car' },
-  { id: 'gas-maquinaria', name: 'Maquinaria', side: 'gasto', parentId: 'gas-reparaciones', icon: 'cog' },
-  { id: 'gas-nomina', name: 'Nómina', side: 'gasto', parentId: null, icon: 'users' },
-  { id: 'gas-mercancia', name: 'Mercancía', side: 'gasto', parentId: null, icon: 'box' },
-  { id: 'gas-admin', name: 'Administración', side: 'gasto', parentId: null, icon: 'building' },
+  { id: 'ing-otros', name: 'Otros ingresos', side: 'ingreso', parentId: null, icon: 'bank' },
+  { id: 'ing-intereses', name: 'Intereses bancarios', side: 'ingreso', parentId: 'ing-otros', icon: 'bank' },
+  { id: 'ing-activo', name: 'Venta de activo fijo', side: 'ingreso', parentId: 'ing-otros', icon: 'building' },
+  { id: 'ing-recup', name: 'Recuperaciones', side: 'ingreso', parentId: 'ing-otros', icon: 'tag' },
+  { id: 'ing-dev', name: 'Devoluciones y descuentos sobre ventas', side: 'ingreso', parentId: null, icon: 'tag' },
+  { id: 'ing-devoluciones', name: 'Devoluciones', side: 'ingreso', parentId: 'ing-dev', icon: 'cart' },
+  { id: 'ing-dev-mayoreo', name: 'Mayoreo', side: 'ingreso', parentId: 'ing-devoluciones', icon: 'store' },
+  { id: 'ing-dev-menudeo', name: 'Menudeo', side: 'ingreso', parentId: 'ing-devoluciones', icon: 'bag' },
+  { id: 'ing-descuentos', name: 'Descuentos', side: 'ingreso', parentId: 'ing-dev', icon: 'tag' },
+  { id: 'ing-desc-pronto', name: 'Pronto pago', side: 'ingreso', parentId: 'ing-descuentos', icon: 'bank' },
+  { id: 'ing-desc-vol', name: 'Por volumen', side: 'ingreso', parentId: 'ing-descuentos', icon: 'box' },
+  { id: 'ing-servicios', name: 'Servicios cobrados', side: 'ingreso', parentId: null, icon: 'cog' },
+  { id: 'ing-maniobras', name: 'Maniobras', side: 'ingreso', parentId: 'ing-servicios', icon: 'wrench' },
+  { id: 'ing-almacen', name: 'Almacenaje', side: 'ingreso', parentId: 'ing-servicios', icon: 'building' },
+
+  { id: 'gas-costo', name: 'Costo de ventas', side: 'gasto', parentId: null, icon: 'box' },
+  { id: 'gas-compras-nac', name: 'Compras nacionales', side: 'gasto', parentId: 'gas-costo', icon: 'cart' },
+  { id: 'gas-abarrotes-nac', name: 'Abarrotes', side: 'gasto', parentId: 'gas-compras-nac', icon: 'box' },
+  { id: 'gas-harinas', name: 'Harinas y granos', side: 'gasto', parentId: 'gas-compras-nac', icon: 'bag' },
+  { id: 'gas-compras-imp', name: 'Compras de importación', side: 'gasto', parentId: 'gas-costo', icon: 'truck' },
+  { id: 'gas-abarrotes-imp', name: 'Abarrotes importados', side: 'gasto', parentId: 'gas-compras-imp', icon: 'box' },
+  { id: 'gas-fletes-compra', name: 'Fletes de compra', side: 'gasto', parentId: 'gas-costo', icon: 'truck' },
+  { id: 'gas-flete-foraneo', name: 'Foráneos', side: 'gasto', parentId: 'gas-fletes-compra', icon: 'truck' },
+  { id: 'gas-flete-local', name: 'Zona metropolitana', side: 'gasto', parentId: 'gas-fletes-compra', icon: 'pin' },
+  { id: 'gas-operacion', name: 'Gastos de operación', side: 'gasto', parentId: null, icon: 'cog' },
+  { id: 'gas-nomina', name: 'Nómina', side: 'gasto', parentId: 'gas-operacion', icon: 'users' },
+  { id: 'gas-sueldos', name: 'Sueldos', side: 'gasto', parentId: 'gas-nomina', icon: 'users' },
+  { id: 'gas-imss', name: 'IMSS', side: 'gasto', parentId: 'gas-nomina', icon: 'building' },
+  { id: 'gas-infonavit', name: 'INFONAVIT', side: 'gasto', parentId: 'gas-nomina', icon: 'building' },
+  { id: 'gas-isn', name: 'ISN', side: 'gasto', parentId: 'gas-nomina', icon: 'bank' },
+  { id: 'gas-renta', name: 'Renta', side: 'gasto', parentId: 'gas-operacion', icon: 'building' },
+  { id: 'gas-bodega', name: 'Bodega', side: 'gasto', parentId: 'gas-renta', icon: 'building' },
+  { id: 'gas-oficina', name: 'Oficina', side: 'gasto', parentId: 'gas-renta', icon: 'building' },
+  { id: 'gas-servicios', name: 'Servicios', side: 'gasto', parentId: 'gas-operacion', icon: 'cog' },
+  { id: 'gas-luz', name: 'Luz', side: 'gasto', parentId: 'gas-servicios', icon: 'cog' },
+  { id: 'gas-agua', name: 'Agua', side: 'gasto', parentId: 'gas-servicios', icon: 'pin' },
+  { id: 'gas-internet', name: 'Internet', side: 'gasto', parentId: 'gas-servicios', icon: 'pin' },
+  { id: 'gas-telefono', name: 'Teléfono', side: 'gasto', parentId: 'gas-servicios', icon: 'pin' },
+  { id: 'gas-flotilla', name: 'Combustibles y mantenimiento de flotilla', side: 'gasto', parentId: 'gas-operacion', icon: 'car' },
+  { id: 'gas-gasolina', name: 'Gasolina', side: 'gasto', parentId: 'gas-flotilla', icon: 'fuel' },
+  { id: 'gas-diesel', name: 'Diésel', side: 'gasto', parentId: 'gas-flotilla', icon: 'fuel' },
+  { id: 'gas-refacciones', name: 'Refacciones', side: 'gasto', parentId: 'gas-flotilla', icon: 'wrench' },
+  { id: 'gas-verificacion', name: 'Verificación', side: 'gasto', parentId: 'gas-flotilla', icon: 'car' },
+  { id: 'gas-venta', name: 'Gastos de venta', side: 'gasto', parentId: null, icon: 'cart' },
+  { id: 'gas-comisiones', name: 'Comisiones', side: 'gasto', parentId: 'gas-venta', icon: 'users' },
+  { id: 'gas-publicidad', name: 'Publicidad', side: 'gasto', parentId: 'gas-venta', icon: 'tag' },
+  { id: 'gas-empaque', name: 'Empaque', side: 'gasto', parentId: 'gas-venta', icon: 'box' },
+  { id: 'gas-admin', name: 'Gastos administrativos', side: 'gasto', parentId: null, icon: 'building' },
+  { id: 'gas-hon-cont', name: 'Honorarios contables', side: 'gasto', parentId: 'gas-admin', icon: 'users' },
+  { id: 'gas-hon-leg', name: 'Honorarios legales', side: 'gasto', parentId: 'gas-admin', icon: 'users' },
+  { id: 'gas-papeleria', name: 'Papelería', side: 'gasto', parentId: 'gas-admin', icon: 'bag' },
+  { id: 'gas-software', name: 'Software y suscripciones', side: 'gasto', parentId: 'gas-admin', icon: 'cog' },
+  { id: 'gas-seguros', name: 'Seguros', side: 'gasto', parentId: 'gas-admin', icon: 'building' },
   { id: 'gas-finanzas', name: 'Gastos financieros', side: 'gasto', parentId: null, icon: 'bank' },
+  { id: 'gas-comisiones-banco', name: 'Comisiones bancarias', side: 'gasto', parentId: 'gas-finanzas', icon: 'bank' },
+  { id: 'gas-intereses-pag', name: 'Intereses', side: 'gasto', parentId: 'gas-finanzas', icon: 'bank' },
+  { id: 'gas-impuestos', name: 'Impuestos y derechos', side: 'gasto', parentId: null, icon: 'bank' },
+  { id: 'gas-isr', name: 'ISR', side: 'gasto', parentId: 'gas-impuestos', icon: 'bank' },
+  { id: 'gas-iva', name: 'IVA', side: 'gasto', parentId: 'gas-impuestos', icon: 'bank' },
+  { id: 'gas-derechos', name: 'Derechos y tenencias', side: 'gasto', parentId: 'gas-impuestos', icon: 'building' },
+  { id: 'gas-viaticos', name: 'Viáticos y casetas', side: 'gasto', parentId: null, icon: 'pin' },
+  { id: 'gas-alimentos', name: 'Alimentos en ruta', side: 'gasto', parentId: 'gas-viaticos', icon: 'bag' },
+  { id: 'gas-hospedaje', name: 'Hospedaje', side: 'gasto', parentId: 'gas-viaticos', icon: 'building' },
+  { id: 'gas-casetas', name: 'Casetas', side: 'gasto', parentId: 'gas-viaticos', icon: 'car' },
+  { id: 'gas-mantenimiento', name: 'Mantenimiento de bodega y equipo', side: 'gasto', parentId: null, icon: 'wrench' },
+  { id: 'gas-montacargas', name: 'Montacargas', side: 'gasto', parentId: 'gas-mantenimiento', icon: 'wrench' },
+  { id: 'gas-lubricantes', name: 'Lubricantes', side: 'gasto', parentId: 'gas-mantenimiento', icon: 'fuel' },
+  { id: 'gas-importacion', name: 'Gastos de importación', side: 'gasto', parentId: null, icon: 'truck' },
+  { id: 'gas-aduanal', name: 'Agente aduanal', side: 'gasto', parentId: 'gas-importacion', icon: 'building' },
+  { id: 'gas-pedimento', name: 'Pedimento y maniobras', side: 'gasto', parentId: 'gas-importacion', icon: 'truck' },
 ]
 
-const MAYOREO = new Set(['Tiendas del Centro', 'Abarrotes El Portal', 'Abarrotes San Juan'])
+const MAYOREO_ABARROTES = new Set(['Abarrotes El Portal', 'Abarrotes San Juan', 'Distribuciones Norte'])
+const MENUDEO_MOSTRADOR = new Set(['Mini Super La Paz', 'Cremería La Rosa'])
 
 export function demoInvoiceCategory(invoice: Pick<Invoice, 'direction' | 'rfc' | 'name'>): string | undefined {
   const party = partyByRfc(invoice.rfc) ?? partyByName(invoice.name)
   if (!party) return undefined
   if (invoice.direction === 'emitida') {
-    if (party.name === 'Mini Super La Paz' || party.name === 'Cremería La Rosa') return 'ing-menudeo'
-    if (MAYOREO.has(party.name)) return 'ing-mayoreo'
-    return 'ing-mayoreo'
+    if (MENUDEO_MOSTRADOR.has(party.name)) return 'ing-menudeo-mostrador'
+    if (party.name === 'Tiendas del Centro') return 'ing-mayoreo-despensa'
+    if (MAYOREO_ABARROTES.has(party.name)) return 'ing-mayoreo-abarrotes'
+    return 'ing-mayoreo-abarrotes'
   }
-  if (party.name === 'Combustibles del Valle') return 'gas-gasolina'
-  if (party.name === 'Lubricantes Occidente') return 'gas-vehiculos'
-  if (party.name === 'Refacciones Industriales GDL') return 'gas-maquinaria'
-  if (party.category === 'mercancía' || party.category === 'empaques') return 'gas-mercancia'
+  if (party.name === 'Combustibles del Valle') return 'gas-diesel'
+  if (party.name === 'Lubricantes Occidente') return 'gas-lubricantes'
+  if (party.name === 'Refacciones Industriales GDL') return 'gas-montacargas'
+  if (party.name === 'Transportes Sierra Madre' || party.name === 'Fletes del Pacífico') return 'gas-flete-foraneo'
+  if (party.name === 'Harinera de Atemajac') return 'gas-harinas'
+  if (party.name === 'Comercializadora Altos') return 'gas-abarrotes-nac'
+  if (party.name === 'Papelera del Bajío' || party.name === 'Empaques de Occidente' || party.name === 'Empaques y Cajas del Sur') return 'gas-empaque'
+  if (party.category === 'empaques') return 'gas-empaque'
+  if (party.category === 'fletes') return 'gas-flete-foraneo'
+  if (party.category === 'combustible') return 'gas-diesel'
+  if (party.category === 'mercancía') return 'gas-abarrotes-nac'
   return undefined
 }
 

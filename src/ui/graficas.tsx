@@ -377,8 +377,8 @@ function expenseBucket(invoice: Invoice, nodes: CategoryNode[]): { id: string; n
   const direct = categoryNode(nodes, invoice.categoryId)
   if (direct) return direct
   const party = partyByRfc(invoice.rfc)
-  const name = party?.category === 'fletes' ? 'Fletes' : party?.category === 'combustible' ? 'Gasolina' : party?.category === 'comisiones' ? 'Gastos financieros' : party?.category === 'mercancía' || party?.category === 'empaques' ? 'Mercancía' : null
-  const node = name ? nodes.find((item) => item.name === name) : undefined
+  const name = party?.category === 'fletes' ? 'Foráneos' : party?.category === 'combustible' ? 'Diésel' : party?.category === 'comisiones' ? 'Comisiones bancarias' : party?.category === 'empaques' ? 'Empaque' : party?.category === 'mercancía' ? 'Abarrotes' : null
+  const node = name ? nodes.find((item) => item.side === 'gasto' && item.name === name) : undefined
   return node ?? { id: 'sin', name: 'Sin categoría', icon: 'tag' }
 }
 
