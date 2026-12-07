@@ -219,7 +219,6 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
   const [undo, setUndo] = useState<Undo | null>(null)
   const [notice, setNotice] = useState(0)
   const [box, setBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null)
-  const [toastBox, setToastBox] = useState<{ top: number; left: number; width: number } | null>(null)
   const current = categoryNode(nodes, invoice.categoryId)
   const tone = toneFor(nodes, current?.id, side)
   const tree = useMemo(() => nodes.filter((node) => node.side === side), [nodes, side])
@@ -255,24 +254,8 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
 
   useEffect(() => {
     if (!notice) return
-    function placeToast() {
-      const chip = rootRef.current
-      const panel = chip?.closest('.invoice-panel')
-      if (!chip || !panel) return
-      const chipBox = chip.getBoundingClientRect()
-      const panelBox = panel.getBoundingClientRect()
-      setToastBox({ top: chipBox.bottom + 8, left: panelBox.left + 14, width: Math.max(240, panelBox.width - 28) })
-    }
-    placeToast()
-    const timer = window.setTimeout(() => setNotice(0), 5000)
-    const scroller = rootRef.current?.closest('.panel-scroll')
-    scroller?.addEventListener('scroll', placeToast)
-    window.addEventListener('resize', placeToast)
-    return () => {
-      window.clearTimeout(timer)
-      scroller?.removeEventListener('scroll', placeToast)
-      window.removeEventListener('resize', placeToast)
-    }
+    const timer = window.setTimeout(() => setNotice(0), 3000)
+    return () => window.clearTimeout(timer)
   }, [notice])
 
   useEffect(() => {
@@ -514,15 +497,16 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
         )}
         <span className="cat-pick-caret" aria-hidden="true" />
       </button>
-      {notice > 0 && undo && toastBox && (
-        <div className="cat-pick-toast" role="status" data-testid="category-applied" style={{ top: toastBox.top, left: toastBox.left, width: toastBox.width }}>
-          <span>Categoría aplicada</span>
-          <span aria-hidden="true">·</span>
-          <button type="button" onClick={undoLast}>
-            Deshacer
-          </button>
-        </div>
-      )}
+      <p className="cat-pick-note" data-testid="category-applied" aria-live="polite">
+        {notice > 0 && undo && (
+          <span key={notice}>
+            ✓ Aplicada ·{' '}
+            <button type="button" onClick={undoLast}>
+              Deshacer
+            </button>
+          </span>
+        )}
+      </p>
       {open && box && (
         <>
         <div className="cat-pick-mask" style={{ top: box.top, left: box.left, width: box.width, height: box.maxHeight }} />

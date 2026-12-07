@@ -2290,24 +2290,28 @@ tr.fresh { background: #f7f6f4; }
   70% { opacity: 1; }
   100% { opacity: 0; }
 }
-.cat-pick-toast {
-  position: fixed;
-  z-index: 41;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid #e7e0d6;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.96);
-  color: #2c2a27;
-  font-size: 13.5px;
-  font-weight: 560;
-  box-shadow: 0 10px 28px rgba(44, 42, 39, 0.08);
-  backdrop-filter: blur(8px);
+.cat-pick-note {
+  position: relative;
+  height: 16px;
+  margin: 3px 2px 0;
+  overflow: hidden;
+  color: #746e67;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
 }
-.cat-pick-toast button { color: #3b8be6; font-weight: 650; }
+.cat-pick-note span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  animation: cat-pick-note 3s linear forwards;
+}
+.cat-pick-note button { color: #3b8be6; font-size: 12px; font-weight: 600; }
+@keyframes cat-pick-note {
+  0%, 78% { opacity: 1; }
+  100% { opacity: 0; }
+}
 .cat-pick-mask {
   position: fixed;
   z-index: 39;
@@ -2444,6 +2448,7 @@ tr.fresh { background: #f7f6f4; }
 @media (prefers-reduced-motion: reduce) {
   .cat-pick-chip.applied .cat-pick-leaf,
   .cat-pick-chip.applied .cat-pick-swatch,
-  .cat-pick-check { animation: none; }
+  .cat-pick-check,
+  .cat-pick-note span { animation: none; }
 }
 
