@@ -1,5 +1,5 @@
 import { DEMO_CATEGORY_NODES, demoInvoiceCategory } from './categories'
-import { CUSTOMERS, PUE_FORMAS, SUPPLIERS } from './catalog'
+import { CUSTOMERS, PUE_FORMAS, SERVICE_PROVIDERS, SUPPLIERS } from './catalog'
 import {
   attentionItems,
   findParty,
@@ -37,7 +37,7 @@ function nextUuid(): string {
 }
 
 function invoice(partial: Omit<Invoice, 'usoCfdi' | 'formaPago'> & Partial<Pick<Invoice, 'usoCfdi' | 'formaPago'>>): Invoice {
-  const party = [...SUPPLIERS, ...CUSTOMERS].find((item) => item.name === partial.name)
+  const party = [...SUPPLIERS, ...CUSTOMERS, ...SERVICE_PROVIDERS].find((item) => item.name === partial.name)
   const usoCfdi =
     partial.usoCfdi ??
     (partial.vigencia === 'cancelado' ? 'S01' : party?.category === 'mercancía' || partial.direction === 'emitida' ? 'G01' : 'G03')
@@ -828,8 +828,178 @@ function build(): SeedData {
   balanceYear()
 
   for (const entry of invoices) entry.categoryId = demoInvoiceCategory(entry)
+  credibleBooks()
 
   return { invoices, movements, applications, complementos }
+
+  function categoryRoot(id: string | undefined): string | undefined {
+    let current = id
+    const seen = new Set<string>()
+    while (current && !seen.has(current)) {
+      seen.add(current)
+      const node = DEMO_CATEGORY_NODES.find((item) => item.id === current)
+      if (!node?.parentId) return current
+      current = node.parentId
+    }
+    return current
+  }
+
+  function credibleBooks() {
+    const merchandise = [
+      { name: 'Harinera de Atemajac', rfc: 'HAT870505L22', categoryId: 'gas-harinas', concept: 'Harina de trigo' },
+      { name: 'Comercializadora Altos', rfc: 'CAL990101A11', categoryId: 'gas-abarrotes-nac', concept: 'Abarrotes de mayoreo' },
+    ]
+    let turn = 0
+    for (const entry of invoices) {
+      if (entry.vigencia === 'cancelado' || entry.direction !== 'recibida') continue
+      if (entry.id === 'inv-rgen-4') continue
+      if (!entry.id.startsWith('inv-rgen-') && !entry.id.startsWith('inv-ruta-c-')) continue
+      if (categoryRoot(entry.categoryId) === 'gas-costo') continue
+      const party = merchandise[turn % merchandise.length]
+      turn += 1
+      entry.name = party.name
+      entry.rfc = party.rfc
+      entry.concept = party.concept
+      entry.categoryId = party.categoryId
+      entry.usoCfdi = 'G01'
+      for (const application of applications) {
+        if (application.invoiceId !== entry.id) continue
+        const movement = movements.find((item) => item.id === application.movementId)
+        if (!movement) continue
+        movement.concept = `SPEI ${party.name.toUpperCase()}`
+        movement.category = 'mercancía'
+      }
+    }
+
+    let folio = 100
+    const book = (row: {
+      direction: 'emitida' | 'recibida'
+      name: string
+      rfc: string
+      categoryId: string
+      concept: string
+      usoCfdi: 'G01' | 'G03'
+      total: number
+      issueDate: string
+    }) => {
+      if (row.total <= 0) return
+      folio += 1
+      const entry = add(invoice({
+        id: `inv-libro-${folio}`,
+        direction: row.direction,
+        folio: `LB-${folio}`,
+        uuid: nextUuid(),
+        rfc: row.rfc,
+        name: row.name,
+        issueDate: row.issueDate,
+        total: row.total,
+        metodo: 'PUE',
+        vigencia: 'vigente',
+        complemento: 'no_aplica',
+        concept: row.concept,
+        usoCfdi: row.usoCfdi,
+        formaPago: '03',
+      }))
+      entry.categoryId = row.categoryId
+    }
+
+    const portal = CUSTOMERS.find((item) => item.name === 'Abarrotes El Portal')
+    if (!portal) throw new Error('Portal customer missing')
+    book({
+      direction: 'emitida',
+      name: portal.name,
+      rfc: portal.rfc,
+      categoryId: 'ing-mayoreo-abarrotes',
+      concept: 'Pedido de abarrotes',
+      usoCfdi: 'G01',
+      total: cents(8000),
+      issueDate: '2026-01-22',
+    })
+
+    const quarterOf = (date: string) => Math.floor((Number(date.slice(5, 7)) - 1) / 3)
+    const sumRoot = (root: string) => {
+      const totals = [0, 0, 0, 0]
+      for (const entry of invoices) {
+        if (entry.vigencia !== 'vigente' || !entry.issueDate.startsWith('2026-')) continue
+        if (categoryRoot(entry.categoryId) !== root) continue
+        totals[quarterOf(entry.issueDate)] += entry.total
+      }
+      return totals
+    }
+    const incomeNow = [0, 0, 0, 0]
+    const incomeRoots = new Set(['ing-ventas', 'ing-fletes', 'ing-servicios', 'ing-otros'])
+    for (const entry of invoices) {
+      if (entry.vigencia !== 'vigente' || !entry.issueDate.startsWith('2026-')) continue
+      const root = categoryRoot(entry.categoryId)
+      const quarter = quarterOf(entry.issueDate)
+      if (incomeRoots.has(root ?? '')) incomeNow[quarter] += entry.total
+      if (root === 'ing-dev') incomeNow[quarter] -= entry.total
+    }
+
+    const rates = [0.757, 0.774, 0.7795, 0.736]
+    const cogsTarget = incomeNow.map((value, index) => Math.round(value * rates[index]))
+    cogsTarget[1] += cents(150)
+    const opTarget = [16000, 18500, 21000, 20250].map((pesos) => cents(pesos))
+    const ventaTarget = [19000, 22000, 23925, 28710].map((pesos) => cents(pesos))
+    const adminTarget = [11000, 12500, 14000, 13200].map((pesos) => cents(pesos))
+    const mantTarget = [11000, 12800, 15000, 17880].map((pesos) => cents(pesos))
+    const cogsNow = sumRoot('gas-costo')
+    const opNow = sumRoot('gas-operacion')
+    const ventaNow = sumRoot('gas-venta')
+    const adminNow = sumRoot('gas-admin')
+    const mantNow = sumRoot('gas-mantenimiento')
+
+    const weighted = (total: number, weights: number[]) => {
+      const safe = Math.max(0, total)
+      const sum = weights.reduce((acc, weight) => acc + weight, 0)
+      const parts = weights.map((weight) => Math.floor((safe * weight) / sum))
+      parts[parts.length - 1] += safe - parts.reduce((acc, part) => acc + part, 0)
+      return parts
+    }
+    const across = (
+      quarter: number,
+      total: number,
+      spec: { direction: 'emitida' | 'recibida'; name: string; rfc: string; categoryId: string; concept: string; usoCfdi: 'G01' | 'G03' },
+    ) => {
+      if (total <= 0) return
+      const base = Math.floor(total / 3)
+      const extra = total - base * 3
+      const days = ['11', '18', '25']
+      for (let index = 0; index < 3; index += 1) {
+        const month = quarter * 3 + index + 1
+        book({
+          ...spec,
+          total: base + (index === 2 ? extra : 0),
+          issueDate: `2026-${String(month).padStart(2, '0')}-${days[index]}`,
+        })
+      }
+    }
+
+    const harina = { direction: 'recibida' as const, name: 'Harinera de Atemajac', rfc: 'HAT870505L22', categoryId: 'gas-harinas', concept: 'Harina de trigo', usoCfdi: 'G01' as const }
+    const altos = { direction: 'recibida' as const, name: 'Comercializadora Altos', rfc: 'CAL990101A11', categoryId: 'gas-abarrotes-nac', concept: 'Abarrotes de mayoreo', usoCfdi: 'G01' as const }
+    const bodega = { direction: 'recibida' as const, name: 'Bodegas Industriales GDL', rfc: 'BIG9802141A3', categoryId: 'gas-bodega', concept: 'Renta de bodega', usoCfdi: 'G03' as const }
+    const energia = { direction: 'recibida' as const, name: 'Energía de Occidente', rfc: 'EDO0506182B4', categoryId: 'gas-luz', concept: 'Energía eléctrica de bodega', usoCfdi: 'G03' as const }
+    const cajas = { direction: 'recibida' as const, name: 'Empaques y Cajas del Sur', rfc: 'ECS060412C77', categoryId: 'gas-empaque', concept: 'Cajas para surtido', usoCfdi: 'G01' as const }
+    const honorarios = { direction: 'recibida' as const, name: 'Contaduría Hernández y Asociados', rfc: 'CHA0309113C5', categoryId: 'gas-hon-cont', concept: 'Honorarios contables del mes', usoCfdi: 'G03' as const }
+    const software = { direction: 'recibida' as const, name: 'Nube del Bajío', rfc: 'NDB1602044D6', categoryId: 'gas-software', concept: 'Suscripción de software', usoCfdi: 'G03' as const }
+    const papeleria = { direction: 'recibida' as const, name: 'Papelería La Moderna', rfc: 'PLM1107255E7', categoryId: 'gas-papeleria', concept: 'Papelería de oficina', usoCfdi: 'G03' as const }
+    const taller = { direction: 'recibida' as const, name: 'Taller Mecánico Guadalajara', rfc: 'TMG0903036F8', categoryId: 'gas-montacargas', concept: 'Mantenimiento de montacargas', usoCfdi: 'G03' as const }
+
+    for (let quarter = 0; quarter < 4; quarter += 1) {
+      const [harinaGap, altosGap] = weighted(cogsTarget[quarter] - cogsNow[quarter], [1, 1])
+      across(quarter, harinaGap, harina)
+      across(quarter, altosGap, altos)
+      const [rentaGap, luzGap] = weighted(opTarget[quarter] - opNow[quarter], [7, 3])
+      across(quarter, rentaGap, bodega)
+      across(quarter, luzGap, energia)
+      across(quarter, ventaTarget[quarter] - ventaNow[quarter], cajas)
+      const [honGap, softGap, papelGap] = weighted(adminTarget[quarter] - adminNow[quarter], [5, 3, 2])
+      across(quarter, honGap, honorarios)
+      across(quarter, softGap, software)
+      across(quarter, papelGap, papeleria)
+      across(quarter, mantTarget[quarter] - mantNow[quarter], taller)
+    }
+  }
 
   function balanceYear() {
     const counted = (movement: Movement) => movement.reconciliation !== 'no_requiere' && movement.category !== 'traspasos entre cuentas propias'
@@ -938,7 +1108,9 @@ function assertSeed(data: SeedData) {
   if (demos.length !== 20) throw new Error(`Demo invoices ${demos.length}`)
   const routeIn = data.invoices.filter((item) => item.id.startsWith('inv-ruta-c-')).length
   const routeOut = data.invoices.filter((item) => item.id.startsWith('inv-ruta-v-')).length
-  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length + routeIn) {
+  const libroIn = data.invoices.filter((item) => item.id.startsWith('inv-libro-') && item.direction === 'recibida').length
+  const libroOut = data.invoices.filter((item) => item.id.startsWith('inv-libro-') && item.direction === 'emitida').length
+  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length + routeIn + libroIn) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
   const splitIssued = data.invoices.filter((item) => item.id === 'inv-partes-20' || item.id === 'inv-parcial-12')
@@ -951,7 +1123,7 @@ function assertSeed(data: SeedData) {
   if (!data.invoices.some((item) => item.categoryId === 'ing-mayoreo-abarrotes')) throw new Error('Wholesale invoices')
   if (!data.invoices.some((item) => item.categoryId === 'gas-empaque')) throw new Error('Packaging invoices')
   if (!data.invoices.some((item) => item.categoryId === 'ing-menudeo-mostrador')) throw new Error('Retail invoices')
-  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length + routeOut) {
+  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length + routeOut + libroOut) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
   assertChartShape(data)

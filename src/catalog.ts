@@ -252,13 +252,70 @@ export function categoryChoices(extra: string[], hidden: string[] = []): string[
   return [...known, ...new Set(more)]
 }
 
+export const SERVICE_PROVIDERS: Party[] = [
+  {
+    name: 'Bodegas Industriales GDL',
+    rfc: 'BIG9802141A3',
+    razonSocial: 'Bodegas Industriales de Guadalajara SA de CV',
+    nombreComercial: 'Bodegas Industriales GDL',
+    subnombre: 'Bodega GDL',
+    category: 'mercancía',
+    concept: 'Renta de bodega',
+  },
+  {
+    name: 'Energía de Occidente',
+    rfc: 'EDO0506182B4',
+    razonSocial: 'Energía de Occidente SA de CV',
+    nombreComercial: 'Energía de Occidente',
+    subnombre: 'Energía Occidente',
+    category: 'mercancía',
+    concept: 'Energía eléctrica',
+  },
+  {
+    name: 'Contaduría Hernández y Asociados',
+    rfc: 'CHA0309113C5',
+    razonSocial: 'Contaduría Hernández y Asociados SC',
+    nombreComercial: 'Contaduría Hernández',
+    subnombre: 'Hernández Contadores',
+    category: 'mercancía',
+    concept: 'Honorarios contables',
+  },
+  {
+    name: 'Nube del Bajío',
+    rfc: 'NDB1602044D6',
+    razonSocial: 'Nube del Bajío SA de CV',
+    nombreComercial: 'Nube del Bajío',
+    subnombre: 'Nube Bajío',
+    category: 'mercancía',
+    concept: 'Software de operación',
+  },
+  {
+    name: 'Papelería La Moderna',
+    rfc: 'PLM1107255E7',
+    razonSocial: 'Papelería La Moderna SA de CV',
+    nombreComercial: 'Papelería La Moderna',
+    subnombre: 'La Moderna',
+    category: 'mercancía',
+    concept: 'Papelería de oficina',
+  },
+  {
+    name: 'Taller Mecánico Guadalajara',
+    rfc: 'TMG0903036F8',
+    razonSocial: 'Taller Mecánico Guadalajara SA de CV',
+    nombreComercial: 'Taller Mecánico Guadalajara',
+    subnombre: 'Taller GDL',
+    category: 'mercancía',
+    concept: 'Mantenimiento de montacargas',
+  },
+]
+
 export function partyByRfc(rfc: string): Party | undefined {
-  return [...SUPPLIERS, ...CUSTOMERS].find((party) => party.rfc === rfc)
+  return [...SUPPLIERS, ...CUSTOMERS, ...SERVICE_PROVIDERS].find((party) => party.rfc === rfc)
 }
 
 export function partyByName(name: string): Party | undefined {
   const key = norm(name)
-  return [...SUPPLIERS, ...CUSTOMERS].find((party) => norm(party.name) === key)
+  return [...SUPPLIERS, ...CUSTOMERS, ...SERVICE_PROVIDERS].find((party) => norm(party.name) === key)
 }
 
 export function partyAliases(party: Party): string[] {
