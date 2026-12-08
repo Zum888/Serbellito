@@ -6,6 +6,8 @@ import { money } from '../format'
 import { useStore } from '../store'
 import type { CategoryIcon, CategoryNode, Invoice, Movement, PartyNickname } from '../types'
 import { Glyph } from './categorias'
+import { ChartSwitch, Estados, PeriodBar } from './statements'
+import { periodWindows, type Span } from '../statements'
 
 type Period = '6m' | 'anio' | 'todo' | 'mes'
 type Flow = 'abono' | 'cargo'
@@ -109,6 +111,9 @@ export function Graficas() {
   const [rangeOpen, setRangeOpen] = useState(false)
   const [cardMenu, setCardMenu] = useState<string | null>(null)
   const [side, setSide] = useState<'clientes' | 'proveedores'>('clientes')
+  const [view, setView] = useState<'resumen' | 'resultados' | 'balance'>('resultados')
+  const [bookSpan, setBookSpan] = useState<Span>('trimestre')
+  const [periodIndex, setPeriodIndex] = useState<number | null>(null)
 
   const end = useMemo(() => {
     const dates = [...state.movements.map((item) => item.date), ...state.invoices.map((item) => item.issueDate)].sort()
@@ -129,6 +134,10 @@ export function Graficas() {
     }
     return keys
   }, [end, start])
+
+  const windows = useMemo(() => periodWindows(bookSpan, months), [bookSpan, months])
+  const windowIndex = Math.min(periodIndex ?? windows.length - 1, windows.length - 1)
+  const statementWindow = windows[windowIndex]
 
   const range = useMemo(() => {
     const endKey = monthKey(end)
@@ -235,34 +244,45 @@ export function Graficas() {
         <div>
           <h1>Gráficas</h1>
           <p className="muted">Los números salen de las facturas y los movimientos de la demostración.</p>
-          <div className="chart-pills" role="tablist" aria-label="Periodo">
-            {PERIODS.map((item) => (
-              <button key={item.id} type="button" role="tab" aria-selected={period === item.id} className={period === item.id ? 'on' : ''} onClick={() => pickPeriod(item.id)}>
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="chart-pop">
-          <button type="button" className="chart-range" aria-expanded={rangeOpen} onClick={() => { setRangeOpen((open) => !open); setCardMenu(null) }}>
-            <Calendar />
-            {span}
-            <Chevron />
-          </button>
-          {rangeOpen && (
-            <div className="chart-range-menu" role="menu">
-              {months.map((key) => {
-                const inside = key >= monthKey(range.from) && key <= monthKey(range.to)
-                return (
-                  <button key={key} type="button" className={period === 'mes' && month === key ? 'on' : inside ? 'in' : ''} onClick={() => pickMonth(key)}>
-                    {monthName(key)} {key.slice(0, 4)}
-                  </button>
-                )
-              })}
-            </div>
-          )}
         </div>
       </header>
+      <div className="fin-toolbar">
+        <ChartSwitch view={view} onChange={setView} />
+        {view === 'resumen' ? (
+          <div className="fin-toolbar-end">
+            <div className="chart-pills" role="tablist" aria-label="Periodo">
+              {PERIODS.map((item) => (
+                <button key={item.id} type="button" role="tab" aria-selected={period === item.id} className={period === item.id ? 'on' : ''} onClick={() => pickPeriod(item.id)}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="chart-pop">
+              <button type="button" className="chart-range" aria-expanded={rangeOpen} onClick={() => { setRangeOpen((open) => !open); setCardMenu(null) }}>
+                <Calendar />
+                {span}
+                <Chevron />
+              </button>
+              {rangeOpen && (
+                <div className="chart-range-menu" role="menu">
+                  {months.map((key) => {
+                    const inside = key >= monthKey(range.from) && key <= monthKey(range.to)
+                    return (
+                      <button key={key} type="button" className={period === 'mes' && month === key ? 'on' : inside ? 'in' : ''} onClick={() => pickMonth(key)}>
+                        {monthName(key)} {key.slice(0, 4)}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          statementWindow && <PeriodBar span={bookSpan} windows={windows} index={windowIndex} onSpan={(next) => { setBookSpan(next); setPeriodIndex(null) }} onIndex={setPeriodIndex} />
+        )}
+      </div>
+      {view !== 'resumen' && statementWindow && <Estados mode={view} span={bookSpan} window={statementWindow} />}
+      {view === 'resumen' && <>
       <div className="chart-row three">
         <FlowCard title="Ingresos" tone="in" total={income.total} delta={incomeDelta} points={income.points} hint={flowHint(state.movements, 'abono', incomeMonths)} open={cardMenu === 'in'} onToggle={() => setCardMenu(cardMenu === 'in' ? null : 'in')} />
         <FlowCard title="Gastos" tone="out" total={expense.total} delta={expenseDelta} points={expense.points} hint={flowHint(state.movements, 'cargo', expenseMonths)} open={cardMenu === 'out'} onToggle={() => setCardMenu(cardMenu === 'out' ? null : 'out')} />
@@ -340,6 +360,7 @@ export function Graficas() {
           )}
         </section>
       </div>
+      </>}
     </div>
   )
 }

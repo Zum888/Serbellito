@@ -1,0 +1,479 @@
+import { ACCOUNTS } from './catalog'
+import { categoryNode } from './categories'
+import type { Application, CategoryNode, Invoice, Movement } from './types'
+
+export type Span = 'mes' | 'trimestre' | 'anio'
+export type Sense = 'more' | 'less'
+
+export type PeriodWindow = {
+  id: string
+  from: string
+  to: string
+  label: string
+  short: string
+  previous: { from: string; to: string; label: string; short: string }
+}
+
+export type MoneyLine = {
+  id: string
+  label: string
+  depth: number
+  current: number
+  prior: number
+  sense: Sense
+  tone: 'in' | 'out' | 'result' | 'plain'
+  strong?: boolean
+  final?: boolean
+  estimated?: boolean
+  margin?: number | null
+  children: MoneyLine[]
+}
+
+export type WaterStep = {
+  id: string
+  label: string
+  amount: number
+  kind: 'total' | 'down' | 'up'
+  tone: 'in' | 'out' | 'net'
+}
+
+export type Kpi = {
+  id: string
+  label: string
+  kind: 'money' | 'margin'
+  current: number | null
+  prior: number | null
+}
+
+export type Statement = {
+  lines: MoneyLine[]
+  steps: WaterStep[]
+  kpis: Kpi[]
+  net: { current: number; prior: number }
+}
+
+export type BalanceSheet = {
+  activo: MoneyLine[]
+  pasivo: MoneyLine[]
+  assets: { current: number; prior: number }
+  liabilities: { current: number; prior: number }
+  equity: { current: number; prior: number }
+  squares: boolean
+  ratios: {
+    liquidity: { current: number | null; prior: number | null }
+    acid: { current: number | null; prior: number | null }
+    debt: { current: number | null; prior: number | null }
+  }
+  composition: { label: string; amount: number; color: string }[]
+  funding: { label: string; amount: number; color: string }[]
+}
+
+const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+
+// Activo fijo, inventario, crédito y capital no están en la demo.
+// Quedan fijos, en centavos, para una distribuidora de este volumen.
+const ESTIMATE = {
+  inventory: 31_248_000,
+  transport: 86_400_000,
+  furniture: 12_850_000,
+  depreciation: 18_640_000,
+  credits: 20_000_000,
+  capital: 50_000_000,
+}
+
+const OPERATING = ['gas-operacion', 'gas-venta', 'gas-admin', 'gas-mantenimiento', 'gas-viaticos', 'gas-importacion']
+const ALWAYS = new Set(['gas-operacion', 'gas-venta', 'gas-admin', 'gas-costo'])
+const SHORT: Record<string, string> = {
+  'gas-operacion': 'Operación',
+  'gas-venta': 'Venta',
+  'gas-admin': 'Admin.',
+  'gas-mantenimiento': 'Mantenimiento',
+  'gas-viaticos': 'Viáticos',
+  'gas-importacion': 'Importación',
+  'gas-costo': 'Costo',
+}
+
+function endOfMonth(year: number, month: number): string {
+  const day = new Date(year, month, 0).getDate()
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+function quarterName(quarter: number, year: number, short: boolean): string {
+  const ord = quarter === 1 ? '1er' : quarter === 3 ? '3er' : `${quarter}º`
+  return short ? `${ord} trim. ${year}` : `${ord} trimestre ${year}`
+}
+
+export function periodWindows(span: Span, monthKeys: string[]): PeriodWindow[] {
+  const years = [...new Set(monthKeys.map((key) => Number(key.slice(0, 4))).filter((year) => year > 1900))].sort((a, b) => a - b)
+  if (!years.length) years.push(2026)
+  if (span === 'anio') {
+    return years.map((year) => ({
+      id: `y-${year}`,
+      from: `${year}-01-01`,
+      to: `${year}-12-31`,
+      label: String(year),
+      short: String(year),
+      previous: { from: `${year - 1}-01-01`, to: `${year - 1}-12-31`, label: String(year - 1), short: String(year - 1) },
+    }))
+  }
+  if (span === 'trimestre') {
+    const windows: PeriodWindow[] = []
+    for (const year of years) {
+      for (let quarter = 1; quarter <= 4; quarter += 1) {
+        const start = (quarter - 1) * 3 + 1
+        const prevQuarter = quarter === 1 ? 4 : quarter - 1
+        const prevYear = quarter === 1 ? year - 1 : year
+        const prevStart = (prevQuarter - 1) * 3 + 1
+        windows.push({
+          id: `q-${year}-${quarter}`,
+          from: `${year}-${String(start).padStart(2, '0')}-01`,
+          to: endOfMonth(year, start + 2),
+          label: quarterName(quarter, year, false),
+          short: quarterName(quarter, year, true),
+          previous: {
+            from: `${prevYear}-${String(prevStart).padStart(2, '0')}-01`,
+            to: endOfMonth(prevYear, prevStart + 2),
+            label: quarterName(prevQuarter, prevYear, false),
+            short: quarterName(prevQuarter, prevYear, true),
+          },
+        })
+      }
+    }
+    return windows
+  }
+  return monthKeys.map((key) => {
+    const year = Number(key.slice(0, 4))
+    const month = Number(key.slice(5, 7))
+    const prev = new Date(year, month - 2, 1)
+    const prevYear = prev.getFullYear()
+    const prevMonth = prev.getMonth() + 1
+    return {
+      id: `m-${key}`,
+      from: `${key}-01`,
+      to: endOfMonth(year, month),
+      label: `${MONTHS[month - 1]} ${year}`,
+      short: `${MONTHS[month - 1].slice(0, 3)} ${year}`,
+      previous: {
+        from: `${prevYear}-${String(prevMonth).padStart(2, '0')}-01`,
+        to: endOfMonth(prevYear, prevMonth),
+        label: `${MONTHS[prevMonth - 1]} ${prevYear}`,
+        short: `${MONTHS[prevMonth - 1].slice(0, 3)} ${prevYear}`,
+      },
+    }
+  })
+}
+
+export function versus(span: Span): string {
+  if (span === 'mes') return 'vs. mes anterior'
+  if (span === 'trimestre') return 'vs. trimestre anterior'
+  return 'vs. año anterior'
+}
+
+function inWindow(map: Map<string, number>, ids: string[]): number {
+  return ids.reduce((sum, id) => sum + (map.get(id) ?? 0), 0)
+}
+
+function totals(invoices: Invoice[], from: string, to: string): Map<string, number> {
+  const map = new Map<string, number>()
+  for (const invoice of invoices) {
+    if (invoice.vigencia === 'cancelado' || invoice.issueDate < from || invoice.issueDate > to) continue
+    const id = invoice.categoryId ?? 'sin'
+    map.set(id, (map.get(id) ?? 0) + invoice.total)
+  }
+  return map
+}
+
+function covered(nodes: CategoryNode[], id: string, skip: Set<string>): string[] {
+  if (skip.has(id)) return []
+  const ids = [id]
+  for (const node of nodes) {
+    if (node.parentId === id) ids.push(...covered(nodes, node.id, skip))
+  }
+  return ids
+}
+
+function branch(
+  nodes: CategoryNode[],
+  currentMap: Map<string, number>,
+  priorMap: Map<string, number>,
+  id: string,
+  depth: number,
+  tone: MoneyLine['tone'],
+  sense: Sense,
+  skip: Set<string>,
+  force: boolean,
+): MoneyLine | null {
+  const node = categoryNode(nodes, id)
+  if (!node || skip.has(id)) return null
+  const children = nodes
+    .filter((item) => item.parentId === id)
+    .map((item) => branch(nodes, currentMap, priorMap, item.id, depth + 1, tone, sense, skip, false))
+    .filter((item): item is MoneyLine => Boolean(item))
+  const current = inWindow(currentMap, covered(nodes, id, skip))
+  const prior = inWindow(priorMap, covered(nodes, id, skip))
+  if (!force && current === 0 && prior === 0) return null
+  return { id, label: node.name, depth, current, prior, sense, tone, strong: depth === 0, children }
+}
+
+function negate(line: MoneyLine): MoneyLine {
+  return { ...line, current: -line.current, prior: -line.prior, children: line.children.map(negate) }
+}
+
+function result(id: string, label: string, current: number, prior: number, margin?: number | null, final?: boolean): MoneyLine {
+  return { id, label, depth: 0, current, prior, sense: 'more', tone: 'result', strong: true, final, margin, children: [] }
+}
+
+function line(partial: Omit<MoneyLine, 'children'> & { children?: MoneyLine[] }): MoneyLine {
+  return { children: [], ...partial }
+}
+
+function margin(profit: number, income: number): number | null {
+  if (income === 0) return null
+  return profit / income
+}
+
+type Column = {
+  income: number
+  cogs: number
+  operating: number
+  financialExpense: number
+  financialIncome: number
+  gross: number
+  operatingIncome: number
+  pretax: number
+  isr: number
+  net: number
+}
+
+function columnOf(income: number, cogs: number, operating: number, financialExpense: number, financialIncome: number): Column {
+  const gross = income - cogs
+  const operatingIncome = gross - operating
+  const pretax = operatingIncome - financialExpense + financialIncome
+  const isr = Math.round(Math.max(0, pretax) * 0.3)
+  return { income, cogs, operating, financialExpense, financialIncome, gross, operatingIncome, pretax, isr, net: pretax - isr }
+}
+
+export function buildStatement(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow): Statement {
+  const currentMap = totals(invoices, window.from, window.to)
+  const priorMap = totals(invoices, window.previous.from, window.previous.to)
+  const skip = new Set(['ing-intereses'])
+  const incomeChildren = ['ing-ventas', 'ing-fletes', 'ing-servicios', 'ing-otros']
+    .map((id) => branch(nodes, currentMap, priorMap, id, 1, 'in', 'more', skip, false))
+    .filter((item): item is MoneyLine => Boolean(item))
+  const contra = branch(nodes, currentMap, priorMap, 'ing-dev', 1, 'out', 'more', new Set(), false)
+  if (contra) incomeChildren.push(negate(contra))
+  const income = incomeChildren.reduce((sum, item) => sum + item.current, 0)
+  const incomePrior = incomeChildren.reduce((sum, item) => sum + item.prior, 0)
+  const ingresos = line({
+    id: 'ingresos',
+    label: 'Ingresos',
+    depth: 0,
+    current: income,
+    prior: incomePrior,
+    sense: 'more',
+    tone: 'in',
+    strong: true,
+    children: incomeChildren,
+  })
+  const cogsLine = branch(nodes, currentMap, priorMap, 'gas-costo', 0, 'out', 'less', new Set(), true) ?? line({
+    id: 'gas-costo',
+    label: 'Costo de ventas',
+    depth: 0,
+    current: 0,
+    prior: 0,
+    sense: 'less',
+    tone: 'out',
+    strong: true,
+  })
+  const operatingLines = OPERATING.map((id) => branch(nodes, currentMap, priorMap, id, 0, 'out', 'less', new Set(), ALWAYS.has(id))).filter(
+    (item): item is MoneyLine => Boolean(item),
+  )
+  const operating = operatingLines.reduce((sum, item) => sum + item.current, 0)
+  const operatingPrior = operatingLines.reduce((sum, item) => sum + item.prior, 0)
+  const finExpense = branch(nodes, currentMap, priorMap, 'gas-finanzas', 0, 'out', 'less', new Set(), true) ?? line({
+    id: 'gas-finanzas',
+    label: 'Gastos financieros',
+    depth: 0,
+    current: 0,
+    prior: 0,
+    sense: 'less',
+    tone: 'out',
+    strong: true,
+  })
+  finExpense.label = 'Gastos financieros'
+  const finIncome = branch(nodes, currentMap, priorMap, 'ing-intereses', 0, 'in', 'more', new Set(), true) ?? line({
+    id: 'ing-intereses',
+    label: 'Productos financieros',
+    depth: 0,
+    current: 0,
+    prior: 0,
+    sense: 'more',
+    tone: 'in',
+    strong: true,
+  })
+  finIncome.label = 'Productos financieros'
+  finIncome.depth = 0
+  finIncome.strong = true
+  const now = columnOf(income, cogsLine.current, operating, finExpense.current, finIncome.current)
+  const before = columnOf(incomePrior, cogsLine.prior, operatingPrior, finExpense.prior, finIncome.prior)
+  const grossMargin = margin(now.gross, now.income)
+  const netMargin = margin(now.net, now.income)
+  const lines: MoneyLine[] = [
+    ingresos,
+    cogsLine,
+    result('bruta', 'Utilidad bruta', now.gross, before.gross, grossMargin),
+    ...operatingLines,
+    result('operacion', 'Utilidad de operación', now.operatingIncome, before.operatingIncome),
+    finExpense,
+    finIncome,
+    result('uai', 'Utilidad antes de impuestos', now.pretax, before.pretax),
+    line({
+      id: 'isr',
+      label: 'ISR',
+      depth: 0,
+      current: now.isr,
+      prior: before.isr,
+      sense: 'less',
+      tone: 'out',
+      estimated: true,
+    }),
+    result('neta', 'Utilidad neta', now.net, before.net, netMargin, true),
+  ]
+  const steps: WaterStep[] = [{ id: 'ing', label: 'Ingresos', amount: now.income, kind: 'total', tone: 'in' }]
+  if (now.cogs !== 0) steps.push({ id: 'cogs', label: 'Costo', amount: now.cogs, kind: 'down', tone: 'out' })
+  for (const item of operatingLines) {
+    if (item.current === 0) continue
+    steps.push({ id: item.id, label: SHORT[item.id] ?? item.label, amount: item.current, kind: 'down', tone: 'out' })
+  }
+  const financial = now.financialExpense - now.financialIncome
+  if (financial > 0) steps.push({ id: 'fin', label: 'Financieros', amount: financial, kind: 'down', tone: 'out' })
+  if (financial < 0) steps.push({ id: 'fin', label: 'Financieros', amount: -financial, kind: 'up', tone: 'in' })
+  if (now.isr !== 0) steps.push({ id: 'isr', label: 'ISR', amount: now.isr, kind: 'down', tone: 'out' })
+  steps.push({ id: 'neta', label: 'Utilidad neta', amount: now.net, kind: 'total', tone: 'net' })
+  return {
+    lines,
+    steps,
+    net: { current: now.net, prior: before.net },
+    kpis: [
+      { id: 'ingresos', label: 'Ingresos', kind: 'money', current: now.income, prior: before.income },
+      { id: 'bruta', label: 'Utilidad bruta', kind: 'money', current: now.gross, prior: before.gross },
+      { id: 'neta', label: 'Utilidad neta', kind: 'money', current: now.net, prior: before.net },
+      { id: 'margen', label: 'Margen neto', kind: 'margin', current: netMargin, prior: margin(before.net, before.income) },
+    ],
+  }
+}
+
+function pending(invoices: Invoice[], applications: Application[], movements: Movement[], direction: 'emitida' | 'recibida', asOf: string): number {
+  const dates = new Map(movements.map((movement) => [movement.id, movement.date]))
+  const paid = new Map<string, number>()
+  for (const application of applications) {
+    const date = dates.get(application.movementId)
+    if (!date || date > asOf) continue
+    paid.set(application.invoiceId, (paid.get(application.invoiceId) ?? 0) + application.amount)
+  }
+  let sum = 0
+  for (const invoice of invoices) {
+    if (invoice.vigencia === 'cancelado' || invoice.direction !== direction || invoice.issueDate > asOf) continue
+    sum += Math.max(0, invoice.total - (paid.get(invoice.id) ?? 0))
+  }
+  return sum
+}
+
+function banksOf(movements: Movement[]): { id: string; label: string; amount: number }[] {
+  return ACCOUNTS.map((account) => ({
+    id: account.id,
+    label: `${account.bank} ${account.mask}`,
+    amount: movements.filter((movement) => movement.accountId === account.id).reduce((sum, movement) => sum + movement.abono - movement.cargo, 0),
+  }))
+}
+
+type Side = {
+  cash: number
+  ar: number
+  ap: number
+  isr: number
+  net: number
+  assets: number
+  liabilities: number
+  retained: number
+  equity: number
+}
+
+function sideOf(cash: number, ar: number, ap: number, isr: number, net: number): Side {
+  const assets = cash + ar + ESTIMATE.inventory + ESTIMATE.transport + ESTIMATE.furniture - ESTIMATE.depreciation
+  const liabilities = ap + isr + ESTIMATE.credits
+  const retained = assets - liabilities - ESTIMATE.capital - net
+  return { cash, ar, ap, isr, net, assets, liabilities, retained, equity: ESTIMATE.capital + retained + net }
+}
+
+function pair(id: string, label: string, depth: number, current: number, prior: number, extra: Partial<MoneyLine> = {}): MoneyLine {
+  return { id, label, depth, current, prior, sense: 'more', tone: 'plain', children: [], ...extra }
+}
+
+function ratio(part: number, whole: number): number | null {
+  if (whole === 0) return null
+  return part / whole
+}
+
+export function buildBalance(invoices: Invoice[], applications: Application[], movements: Movement[], window: PeriodWindow, net: { current: number; prior: number }, isr: { current: number; prior: number }): BalanceSheet {
+  const banks = banksOf(movements)
+  const cash = banks.reduce((sum, bank) => sum + bank.amount, 0)
+  const now = sideOf(cash, pending(invoices, applications, movements, 'emitida', window.to), pending(invoices, applications, movements, 'recibida', window.to), isr.current, net.current)
+  const then = sideOf(cash, pending(invoices, applications, movements, 'emitida', window.previous.to), pending(invoices, applications, movements, 'recibida', window.previous.to), isr.prior, net.prior)
+  const activo: MoneyLine[] = [
+    pair('bancos', 'Bancos', 0, now.cash, then.cash, {
+      strong: true,
+      children: banks.map((bank) => pair(bank.id, bank.label, 1, bank.amount, bank.amount)),
+    }),
+    pair('clientes', 'Clientes por cobrar', 0, now.ar, then.ar),
+    pair('inventario', 'Inventario', 0, ESTIMATE.inventory, ESTIMATE.inventory, { estimated: true }),
+    pair('circulante', 'Total activo circulante', 0, now.cash + now.ar + ESTIMATE.inventory, then.cash + then.ar + ESTIMATE.inventory, { strong: true }),
+    pair('transporte', 'Equipo de transporte', 0, ESTIMATE.transport, ESTIMATE.transport, { estimated: true }),
+    pair('mobiliario', 'Mobiliario y equipo', 0, ESTIMATE.furniture, ESTIMATE.furniture, { estimated: true }),
+    pair('depreciacion', 'Depreciación acumulada', 0, -ESTIMATE.depreciation, -ESTIMATE.depreciation, { estimated: true, tone: 'plain' }),
+    pair('fijo', 'Total activo no circulante', 0, ESTIMATE.transport + ESTIMATE.furniture - ESTIMATE.depreciation, ESTIMATE.transport + ESTIMATE.furniture - ESTIMATE.depreciation, { strong: true }),
+    pair('activo', 'Total activo', 0, now.assets, then.assets, { strong: true, final: true }),
+  ]
+  const pasivo: MoneyLine[] = [
+    pair('proveedores', 'Proveedores por pagar', 0, now.ap, then.ap),
+    pair('impuestos', 'Impuestos por pagar', 0, now.isr, then.isr, { estimated: true }),
+    pair('creditos', 'Créditos bancarios', 0, ESTIMATE.credits, ESTIMATE.credits, { estimated: true }),
+    pair('pasivo', 'Total pasivo', 0, now.liabilities, then.liabilities, { strong: true }),
+    pair('capital', 'Capital social', 0, ESTIMATE.capital, ESTIMATE.capital, { estimated: true }),
+    pair('acumulados', 'Resultados acumulados', 0, now.retained, then.retained, { estimated: true }),
+    pair('ejercicio', 'Resultado del ejercicio', 0, now.net, then.net, { tone: 'result' }),
+    pair('capital-total', 'Total capital', 0, now.equity, then.equity, { strong: true }),
+    pair('pasivo-capital', 'Total pasivo + capital', 0, now.liabilities + now.equity, then.liabilities + then.equity, { strong: true, final: true }),
+  ]
+  const currentAssets = (side: Side) => side.cash + side.ar + ESTIMATE.inventory
+  const currentLiabilities = (side: Side) => side.ap + side.isr + ESTIMATE.credits
+  const netFixed = ESTIMATE.transport + ESTIMATE.furniture - ESTIMATE.depreciation
+  return {
+    activo,
+    pasivo,
+    assets: { current: now.assets, prior: then.assets },
+    liabilities: { current: now.liabilities, prior: then.liabilities },
+    equity: { current: now.equity, prior: then.equity },
+    squares: now.assets === now.liabilities + now.equity && then.assets === then.liabilities + then.equity,
+    ratios: {
+      liquidity: { current: ratio(currentAssets(now), currentLiabilities(now)), prior: ratio(currentAssets(then), currentLiabilities(then)) },
+      acid: { current: ratio(currentAssets(now) - ESTIMATE.inventory, currentLiabilities(now)), prior: ratio(currentAssets(then) - ESTIMATE.inventory, currentLiabilities(then)) },
+      debt: { current: ratio(now.liabilities, now.assets), prior: ratio(then.liabilities, then.assets) },
+    },
+    composition: [
+      { label: 'Bancos', amount: now.cash, color: '#7BB4F1' },
+      { label: 'Clientes', amount: now.ar, color: '#3B8BE6' },
+      { label: 'Inventario', amount: ESTIMATE.inventory, color: '#5BA0EC' },
+      { label: 'Activo fijo', amount: netFixed, color: '#D5E4F6' },
+    ],
+    funding: [
+      { label: 'Pasivo', amount: now.liabilities, color: '#D7C4B8' },
+      { label: 'Capital', amount: now.equity, color: '#3ead69' },
+    ],
+  }
+}
+
+export function isrOf(lines: MoneyLine[]): { current: number; prior: number } {
+  const isr = lines.find((item) => item.id === 'isr')
+  return { current: isr?.current ?? 0, prior: isr?.prior ?? 0 }
+}
