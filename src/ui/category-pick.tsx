@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { categoryNode } from '../categories'
-import type { CategoryNode, Invoice } from '../types'
+import type { CategoryNode, CategoryRule, Invoice } from '../types'
 import { Glyph } from './categorias'
 
 type Side = 'gasto' | 'ingreso'
@@ -13,8 +13,9 @@ type Props = {
   invoices: Invoice[]
   nodes: CategoryNode[]
   recentIds: string[]
+  rule: CategoryRule | null
   onChoose: (categoryId: string | null, rfcAll: boolean) => void
-  onRestore: (changes: Change[], recentCategoryIds: string[]) => void
+  onRestore: (changes: Change[], recentCategoryIds: string[], rule: { rfc: string; previous: CategoryRule | null } | null) => void
 }
 
 type Nav = {
@@ -27,6 +28,7 @@ type Nav = {
 type Undo = {
   changes: Change[]
   recent: string[]
+  rule: CategoryRule | null | 'keep'
 }
 
 const SHORT_NAME: Record<string, string> = {
@@ -206,7 +208,7 @@ function reasonFor(invoice: Invoice, invoices: Invoice[], node: CategoryNode): s
   return key ? `${lead} · Clave de producto ${key}` : lead
 }
 
-export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, onRestore }: Props) {
+export function CategoryPick({ invoice, invoices, nodes, recentIds, rule, onChoose, onRestore }: Props) {
   const side: Side = invoice.direction === 'emitida' ? 'ingreso' : 'gasto'
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -214,10 +216,11 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [rfcAll, setRfcAll] = useState(false)
   const [nav, setNav] = useState<Nav>({ zone: 'hero', activeId: null, rootId: null, midId: null })
   const [undo, setUndo] = useState<Undo | null>(null)
   const [notice, setNotice] = useState(0)
+  const [applied, setApplied] = useState<'all' | 'once'>('all')
+  const [appliedCount, setAppliedCount] = useState(0)
   const [box, setBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null)
   const current = categoryNode(nodes, invoice.categoryId)
   const tone = toneFor(nodes, current?.id, side)
@@ -249,7 +252,8 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
   useEffect(() => {
     setOpen(false)
     setQuery('')
-    setRfcAll(false)
+    setUndo(null)
+    setNotice(0)
   }, [invoice.id])
 
   useEffect(() => {
@@ -413,17 +417,29 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
   }
   patchRef.current = patch
 
-  function choose(categoryId: string | null) {
-    const targets = rfcAll && categoryId
+  function assignableId(): string | null {
+    const picked = query.trim()
+      ? results.some((node) => node.id === nav.activeId) ? nav.activeId : results[0]?.id ?? null
+      : nav.zone === 'hero' ? suggestion?.id ?? null : nav.activeId
+    if (!picked || tree.some((node) => node.parentId === picked)) return null
+    return picked
+  }
+
+  function choose(categoryId: string | null, once = false) {
+    const applyAll = Boolean(categoryId) && !once
+    const targets = applyAll
       ? invoices.filter((item) => item.rfc === invoice.rfc && item.direction === invoice.direction)
       : [invoice]
     const snapshot: Undo = {
       changes: targets.map((item) => ({ invoiceId: item.id, categoryId: item.categoryId ?? null })),
       recent: recentIds,
+      rule: applyAll ? rule : 'keep',
     }
-    onChoose(categoryId, Boolean(categoryId && rfcAll))
+    onChoose(categoryId, applyAll)
     if (categoryId) {
       setUndo(snapshot)
+      setApplied(once ? 'once' : 'all')
+      setAppliedCount(targets.length)
       setNotice((value) => value + 1)
     }
     setOpen(false)
@@ -432,7 +448,7 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
 
   function undoLast() {
     if (!undo) return
-    onRestore(undo.changes, undo.recent)
+    onRestore(undo.changes, undo.recent, undo.rule === 'keep' ? null : { rfc: invoice.rfc, previous: undo.rule })
     setUndo(null)
     setNotice(0)
   }
@@ -500,7 +516,8 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
       <p className="cat-pick-note" data-testid="category-applied" aria-live="polite">
         {notice > 0 && undo && (
           <span key={notice}>
-            ✓ Aplicada ·{' '}
+            ✓ {applied === 'once' ? 'Solo esta factura' : `Aplicada a ${appliedCount} ${appliedCount === 1 ? 'factura' : 'facturas'} de este RFC`}
+            {' · '}
             <button type="button" onClick={undoLast}>
               Deshacer
             </button>
@@ -652,10 +669,9 @@ export function CategoryPick({ invoice, invoices, nodes, recentIds, onChoose, on
             </>
           )}
           <footer className="cat-pick-foot">
-            <label>
-              <input type="checkbox" checked={rfcAll} onChange={(event) => setRfcAll(event.target.checked)} />
-              Aplicar a todas las facturas de este RFC
-            </label>
+            <button type="button" className="cat-pick-once" data-testid="category-once" disabled={!assignableId()} onClick={() => { const id = assignableId(); if (id) choose(id, true) }}>
+              Aplicar única vez a esta factura
+            </button>
             {current && (
               <button type="button" className="cat-pick-clear" onClick={() => choose(null)}>
                 Quitar

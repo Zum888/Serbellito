@@ -1,8 +1,9 @@
 import { ACCOUNTS } from './catalog'
 import { categoryNode } from './categories'
+import { addDays, daysBetween } from './format'
 import type { Application, CategoryNode, Invoice, Movement } from './types'
 
-export type Span = 'mes' | 'trimestre' | 'anio'
+export type Span = 'mes' | 'trimestre' | 'anio' | 'periodo'
 export type Sense = 'more' | 'less'
 
 export type PeriodWindow = {
@@ -145,9 +146,53 @@ export function periodWindows(span: Span, monthKeys: string[]): PeriodWindow[] {
   })
 }
 
+const RANGE_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+function rangePart(iso: string): { day: number; month: string; year: number; key: string } {
+  const [year, month, day] = iso.split('-').map(Number)
+  return { day, month: RANGE_MONTHS[month - 1] ?? iso, year, key: `${year}-${month}` }
+}
+
+export function rangeLabel(from: string, to: string): string {
+  const start = from <= to ? from : to
+  const end = from <= to ? to : from
+  const a = rangePart(start)
+  const b = rangePart(end)
+  if (start === end) return `${a.day} ${a.month} ${a.year}`
+  if (a.key === b.key) return `${a.day}–${b.day} ${a.month} ${a.year}`
+  if (a.year === b.year) return `${a.day} ${a.month} – ${b.day} ${b.month} ${a.year}`
+  return `${a.day} ${a.month} ${a.year} – ${b.day} ${b.month} ${b.year}`
+}
+
+export function rangeWindow(from: string, to: string): PeriodWindow {
+  const start = from <= to ? from : to
+  const end = from <= to ? to : from
+  const length = daysBetween(end, start) + 1
+  const prevTo = addDays(start, -1)
+  const prevFrom = addDays(prevTo, 1 - length)
+  const label = rangeLabel(start, end)
+  const previous = rangeLabel(prevFrom, prevTo)
+  return {
+    id: `p-${start}-${end}`,
+    from: start,
+    to: end,
+    label,
+    short: label,
+    previous: { from: prevFrom, to: prevTo, label: previous, short: previous },
+  }
+}
+
+export function shiftRange(from: string, to: string, direction: -1 | 1): { from: string; to: string } {
+  const start = from <= to ? from : to
+  const end = from <= to ? to : from
+  const length = daysBetween(end, start) + 1
+  return { from: addDays(start, direction * length), to: addDays(end, direction * length) }
+}
+
 export function versus(span: Span): string {
   if (span === 'mes') return 'vs. mes anterior'
   if (span === 'trimestre') return 'vs. trimestre anterior'
+  if (span === 'periodo') return 'vs. periodo anterior'
   return 'vs. año anterior'
 }
 

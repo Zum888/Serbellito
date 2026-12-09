@@ -691,8 +691,9 @@ export function InvoiceDetail({ id, panel, onClose, onNext }: { id: string; pane
               invoices={state.invoices}
               nodes={state.categoryNodes}
               recentIds={state.recentCategoryIds ?? []}
+              rule={state.categoryRules.find((item) => item.rfc === invoice.rfc) ?? null}
               onChoose={(categoryId, rfcAll) => setInvoiceCategory(invoice.id, categoryId, rfcAll)}
-              onRestore={(changes, recentCategoryIds) => restoreInvoiceCategories(changes, recentCategoryIds)}
+              onRestore={(changes, recentCategoryIds, previousRule) => restoreInvoiceCategories(changes, recentCategoryIds, previousRule)}
             />
           </dd>
         </div>

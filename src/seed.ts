@@ -825,6 +825,7 @@ function build(): SeedData {
     })
   })
 
+  recentDays()
   balanceYear()
 
   for (const entry of invoices) entry.categoryId = demoInvoiceCategory(entry)
@@ -1001,6 +1002,74 @@ function build(): SeedData {
     }
   }
 
+  function recentDays() {
+    const rows = [
+      { date: '2026-12-07', customer: 'Abarrotes El Portal', supplier: 'Harinera de Atemajac', pesos: 4200 },
+      { date: '2026-12-08', customer: 'Mini Super La Paz', supplier: 'Comercializadora Altos', pesos: 3150 },
+      { date: '2026-12-09', customer: 'Tiendas del Centro', supplier: 'Harinera de Atemajac', pesos: 4875 },
+    ]
+    rows.forEach((row, index) => {
+      const customer = CUSTOMERS.find((item) => item.name === row.customer)
+      const supplier = SUPPLIERS.find((item) => item.name === row.supplier)
+      if (!customer || !supplier) throw new Error('Recent demo party missing')
+      const total = cents(row.pesos)
+      const sale = add(invoice({
+        id: `inv-hoy-v-${index + 1}`,
+        direction: 'emitida',
+        folio: `HY-V${index + 1}`,
+        uuid: nextUuid(),
+        rfc: customer.rfc,
+        name: customer.name,
+        issueDate: row.date,
+        total,
+        metodo: 'PUE',
+        vigencia: 'vigente',
+        complemento: 'no_aplica',
+        concept: customer.concept,
+      }))
+      linkPaid(sale, {
+        id: `mov-hoy-v-${index + 1}`,
+        date: row.date,
+        concept: `DEPOSITO SPEI ${customer.name.toUpperCase()}`,
+        accountId: index % 2 === 0 ? 'acc-bbva' : 'acc-banorte',
+        cargo: 0,
+        abono: total,
+        category: 'cobros de clientes',
+        reconciliation: 'confirmada',
+        suggestionIds: [sale.id],
+        reference: `HOY-V-${index + 1}`,
+        origin: 'seed',
+      })
+      const buy = add(invoice({
+        id: `inv-hoy-c-${index + 1}`,
+        direction: 'recibida',
+        folio: `HY-C${index + 1}`,
+        uuid: nextUuid(),
+        rfc: supplier.rfc,
+        name: supplier.name,
+        issueDate: row.date,
+        total,
+        metodo: 'PUE',
+        vigencia: 'vigente',
+        complemento: 'no_aplica',
+        concept: supplier.concept,
+      }))
+      linkPaid(buy, {
+        id: `mov-hoy-c-${index + 1}`,
+        date: row.date,
+        concept: `SPEI ${supplier.name.toUpperCase()}`,
+        accountId: index % 2 === 0 ? 'acc-banorte' : 'acc-bbva',
+        cargo: total,
+        abono: 0,
+        category: supplier.category,
+        reconciliation: 'confirmada',
+        suggestionIds: [buy.id],
+        reference: `HOY-C-${index + 1}`,
+        origin: 'seed',
+      })
+    })
+  }
+
   function balanceYear() {
     const counted = (movement: Movement) => movement.reconciliation !== 'no_requiere' && movement.category !== 'traspasos entre cuentas propias'
     const keys = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, '0')}`)
@@ -1110,7 +1179,9 @@ function assertSeed(data: SeedData) {
   const routeOut = data.invoices.filter((item) => item.id.startsWith('inv-ruta-v-')).length
   const libroIn = data.invoices.filter((item) => item.id.startsWith('inv-libro-') && item.direction === 'recibida').length
   const libroOut = data.invoices.filter((item) => item.id.startsWith('inv-libro-') && item.direction === 'emitida').length
-  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length + routeIn + libroIn) {
+  const hoyIn = data.invoices.filter((item) => item.id.startsWith('inv-hoy-c-')).length
+  const hoyOut = data.invoices.filter((item) => item.id.startsWith('inv-hoy-v-')).length
+  if (received.length !== 70 + demos.filter((item) => item.direction === 'recibida').length + routeIn + libroIn + hoyIn) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
   const splitIssued = data.invoices.filter((item) => item.id === 'inv-partes-20' || item.id === 'inv-parcial-12')
@@ -1123,7 +1194,7 @@ function assertSeed(data: SeedData) {
   if (!data.invoices.some((item) => item.categoryId === 'ing-mayoreo-abarrotes')) throw new Error('Wholesale invoices')
   if (!data.invoices.some((item) => item.categoryId === 'gas-empaque')) throw new Error('Packaging invoices')
   if (!data.invoices.some((item) => item.categoryId === 'ing-menudeo-mostrador')) throw new Error('Retail invoices')
-  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length + routeOut + libroOut) {
+  if (issued.length !== 30 + demos.filter((item) => item.direction === 'emitida').length + splitIssued.length + routeOut + libroOut + hoyOut) {
     throw new Error(`CFDI counts ${received.length}/${issued.length}`)
   }
   assertChartShape(data)

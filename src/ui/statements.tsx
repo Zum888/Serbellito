@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { money } from '../format'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { money, parseMxDate } from '../format'
 import { buildBalance, buildStatement, isrOf, versus, type MoneyLine, type PeriodWindow, type Span } from '../statements'
 import { useStore } from '../store'
 
@@ -20,31 +20,154 @@ export function ChartSwitch({ view, onChange }: { view: 'resumen' | 'resultados'
   )
 }
 
-export function PeriodBar({ span, windows, index, onSpan, onIndex }: { span: Span; windows: PeriodWindow[]; index: number; onSpan: (span: Span) => void; onIndex: (index: number) => void }) {
-  const current = windows[index]
+const PERIOD_MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const PERIOD_WEEK = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+
+function mxText(iso: string): string {
+  if (!iso) return ''
+  const [year, month, day] = iso.split('-')
+  return `${day}/${month}/${year}`
+}
+
+export function PeriodBar({ span, label, canPrev, canNext, range, onSpan, onStep, onRange }: { span: Span; label: string; canPrev: boolean; canNext: boolean; range: { from: string; to: string }; onSpan: (span: Span) => void; onStep: (delta: -1 | 1) => void; onRange: (range: { from: string; to: string }) => void }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const [fromText, setFromText] = useState(mxText(range.from))
+  const [toText, setToText] = useState(mxText(range.to))
+  const [anchor, setAnchor] = useState<string | null>(null)
+  const [cursor, setCursor] = useState(() => {
+    const [year, month] = range.from.split('-').map(Number)
+    return { year, month: month - 1 }
+  })
   const spans: { id: Span; label: string }[] = [
     { id: 'mes', label: 'Mes' },
     { id: 'trimestre', label: 'Trimestre' },
     { id: 'anio', label: 'Año' },
+    { id: 'periodo', label: 'Periodo' },
   ]
+  useEffect(() => {
+    setFromText(mxText(range.from))
+    setToText(mxText(range.to))
+  }, [range.from, range.to])
+  useEffect(() => {
+    if (!open) return
+    function onPointer(event: PointerEvent) {
+      if (!(event.target instanceof Node) || rootRef.current?.contains(event.target)) return
+      setOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  function commitText(which: 'from' | 'to', value: string) {
+    const parsed = parseMxDate(value)
+    if (!parsed) return
+    const next = which === 'from' ? { from: parsed, to: range.to < parsed ? parsed : range.to } : { from: range.from > parsed ? parsed : range.from, to: parsed }
+    onRange(next)
+  }
+
+  function pickDay(iso: string) {
+    if (!anchor) {
+      setAnchor(iso)
+      onRange({ from: iso, to: iso })
+      return
+    }
+    const from = anchor <= iso ? anchor : iso
+    const to = anchor <= iso ? iso : anchor
+    setAnchor(null)
+    onRange({ from, to })
+    setOpen(false)
+  }
+
+  const first = new Date(cursor.year, cursor.month, 1)
+  const pad = (first.getDay() + 6) % 7
+  const count = new Date(cursor.year, cursor.month + 1, 0).getDate()
+  const cells = [...Array(pad).fill(null), ...Array.from({ length: count }, (_, index) => index + 1)]
+  const today = new Date()
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+
   return (
-    <div className="fin-period">
+    <div className="fin-period" ref={rootRef}>
       <div className="fin-spans" role="tablist" aria-label="Tipo de periodo">
         {spans.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={span === item.id} className={span === item.id ? 'on' : ''} onClick={() => onSpan(item.id)}>
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            data-testid={`period-${item.id}`}
+            aria-selected={span === item.id}
+            className={span === item.id ? 'on' : ''}
+            onClick={() => {
+              onSpan(item.id)
+              setOpen(item.id === 'periodo')
+              setAnchor(null)
+            }}
+          >
             {item.label}
           </button>
         ))}
       </div>
       <div className="fin-step">
-        <button type="button" aria-label="Periodo anterior" disabled={index <= 0} onClick={() => onIndex(index - 1)}>
+        <button type="button" aria-label="Periodo anterior" disabled={!canPrev} onClick={() => onStep(-1)}>
           ‹
         </button>
-        <span>{current?.label}</span>
-        <button type="button" aria-label="Periodo siguiente" disabled={index >= windows.length - 1} onClick={() => onIndex(index + 1)}>
+        {span === 'periodo' ? (
+          <button type="button" className="fin-step-label" data-testid="period-label" aria-expanded={open} onClick={() => { setOpen((value) => !value); setAnchor(null) }}>
+            {label}
+          </button>
+        ) : (
+          <span data-testid="period-label">{label}</span>
+        )}
+        <button type="button" aria-label="Periodo siguiente" disabled={!canNext} onClick={() => onStep(1)}>
           ›
         </button>
       </div>
+      {open && (
+        <div className="fin-period-pop" role="dialog" aria-label="Elegir periodo" data-testid="period-menu">
+          <div className="fin-period-fields">
+            <label>
+              <span>Desde</span>
+              <input aria-label="Desde" value={fromText} placeholder="dd/mm/aaaa" onChange={(event) => setFromText(event.target.value)} onBlur={() => commitText('from', fromText)} />
+            </label>
+            <label>
+              <span>Hasta</span>
+              <input aria-label="Hasta" value={toText} placeholder="dd/mm/aaaa" onChange={(event) => setToText(event.target.value)} onBlur={() => commitText('to', toText)} />
+            </label>
+          </div>
+          <div className="date-pop-head">
+            <button type="button" aria-label="Mes anterior" onClick={() => setCursor((value) => { const next = new Date(value.year, value.month - 1, 1); return { year: next.getFullYear(), month: next.getMonth() } })}>
+              ‹
+            </button>
+            <strong>{PERIOD_MONTHS[cursor.month]} {cursor.year}</strong>
+            <button type="button" aria-label="Mes siguiente" onClick={() => setCursor((value) => { const next = new Date(value.year, value.month + 1, 1); return { year: next.getFullYear(), month: next.getMonth() } })}>
+              ›
+            </button>
+          </div>
+          <div className="date-week">
+            {PERIOD_WEEK.map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
+          </div>
+          <div className="date-grid">
+            {cells.map((day, index) => {
+              if (!day) return <span key={`pad-${index}`} />
+              const iso = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+              const inside = iso >= range.from && iso <= range.to
+              const edge = iso === range.from || iso === range.to
+              return (
+                <button key={iso} type="button" className={`${edge ? 'on' : ''}${inside && !edge ? ' in' : ''}${iso === todayIso ? ' today' : ''}`} onClick={() => pickDay(iso)}>
+                  {day}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

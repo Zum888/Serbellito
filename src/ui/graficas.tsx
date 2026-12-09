@@ -7,16 +7,9 @@ import { useStore } from '../store'
 import type { CategoryIcon, CategoryNode, Invoice, Movement, PartyNickname } from '../types'
 import { Glyph } from './categorias'
 import { ChartSwitch, Estados, PeriodBar } from './statements'
-import { periodWindows, type Span } from '../statements'
+import { periodWindows, rangeWindow, shiftRange, versus, type Span } from '../statements'
 
-type Period = '6m' | 'anio' | 'todo' | 'mes'
 type Flow = 'abono' | 'cargo'
-
-const PERIODS: { id: Exclude<Period, 'mes'>; label: string }[] = [
-  { id: '6m', label: 'Últimos 6 meses' },
-  { id: 'anio', label: 'Este año' },
-  { id: 'todo', label: 'Todo' },
-]
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const BLUE = '#3B8BE6'
@@ -55,28 +48,19 @@ function countsFlow(movement: Movement): boolean {
   return movement.reconciliation !== 'no_requiere' && movement.category !== 'traspasos entre cuentas propias'
 }
 
-function monthSum(movements: Movement[], pick: Flow, key: string): number {
-  return movements.reduce((sum, movement) => {
-    if (!countsFlow(movement) || monthKey(movement.date) !== key) return sum
-    return sum + movement[pick]
-  }, 0)
-}
-
-function deltaText(current: number, previous: number): string {
-  if (previous <= 0 && current <= 0) return '0% vs. mes anterior'
-  if (previous <= 0) return 'Sin mes anterior'
+function deltaText(current: number, previous: number, against: string): string {
+  if (previous <= 0 && current <= 0) return `0% ${against}`
+  if (previous <= 0) return 'Sin periodo anterior'
   const pct = Math.round(((current - previous) / previous) * 100)
   const sign = pct > 0 ? '+' : ''
-  return `${sign}${pct}% vs. mes anterior`
+  return `${sign}${pct}% ${against}`
 }
 
-function comparedMonths(movements: Movement[], pick: Flow, last: string): [string, string] {
-  let current = last
-  const earlier = shiftMonth(current, -1)
-  const now = monthSum(movements, pick, current)
-  const before = monthSum(movements, pick, earlier)
-  if (before > 0 && now < before * 0.25) current = earlier
-  return [current, shiftMonth(current, -1)]
+function windowSum(movements: Movement[], pick: Flow, from: string, to: string): number {
+  return movements.reduce((sum, movement) => {
+    if (!countsFlow(movement) || movement.date < from || movement.date > to) return sum
+    return sum + movement[pick]
+  }, 0)
 }
 
 function tint(hex: string): string {
@@ -106,14 +90,12 @@ function who(invoice: Invoice, nicknames: PartyNickname[]): string {
 
 export function Graficas() {
   const { state } = useStore()
-  const [period, setPeriod] = useState<Period>('6m')
-  const [month, setMonth] = useState<string | null>(null)
-  const [rangeOpen, setRangeOpen] = useState(false)
   const [cardMenu, setCardMenu] = useState<string | null>(null)
   const [side, setSide] = useState<'clientes' | 'proveedores'>('clientes')
   const [view, setView] = useState<'resumen' | 'resultados' | 'balance'>('resultados')
   const [bookSpan, setBookSpan] = useState<Span>('trimestre')
   const [periodIndex, setPeriodIndex] = useState<number | null>(null)
+  const [custom, setCustom] = useState<{ from: string; to: string } | null>(null)
 
   const end = useMemo(() => {
     const dates = [...state.movements.map((item) => item.date), ...state.invoices.map((item) => item.issueDate)].sort()
@@ -135,17 +117,12 @@ export function Graficas() {
     return keys
   }, [end, start])
 
-  const windows = useMemo(() => periodWindows(bookSpan, months), [bookSpan, months])
-  const windowIndex = Math.min(periodIndex ?? windows.length - 1, windows.length - 1)
-  const statementWindow = windows[windowIndex]
-
-  const range = useMemo(() => {
-    const endKey = monthKey(end)
-    if (period === 'mes' && month) return { from: `${month}-01`, to: `${month}-31`, last: month }
-    if (period === '6m') return { from: `${shiftMonth(endKey, -5)}-01`, to: end, last: endKey }
-    if (period === 'anio') return { from: `${end.slice(0, 4)}-01-01`, to: `${end.slice(0, 4)}-12-31`, last: endKey }
-    return { from: '0000-01-01', to: '9999-12-31', last: endKey }
-  }, [end, month, period])
+  const windows = useMemo(() => (bookSpan === 'periodo' ? [] : periodWindows(bookSpan, months)), [bookSpan, months])
+  const windowIndex = Math.min(periodIndex ?? Math.max(windows.length - 1, 0), Math.max(windows.length - 1, 0))
+  const statementWindow = bookSpan === 'periodo' && custom ? rangeWindow(custom.from, custom.to) : windows[windowIndex]
+  const range = statementWindow
+    ? { from: statementWindow.from, to: statementWindow.to, last: statementWindow.to.slice(0, 7) }
+    : { from: '2026-01-01', to: end, last: monthKey(end) }
 
   const inRange = (iso: string) => iso >= range.from && iso <= range.to
 
@@ -153,29 +130,32 @@ export function Graficas() {
     function onPointer(event: PointerEvent) {
       const target = event.target
       if (!(target instanceof Element)) return
-      if (!target.closest('.chart-pop, .chart-dots, .chart-range')) {
-        setRangeOpen(false)
-        setCardMenu(null)
-      }
+      if (!target.closest('.chart-pop, .chart-dots, .fin-period')) setCardMenu(null)
     }
     window.addEventListener('pointerdown', onPointer)
     return () => window.removeEventListener('pointerdown', onPointer)
   }, [])
 
-  const span = useMemo(() => {
-    const fromKey = range.from.startsWith('0000') ? monthKey(start) : monthKey(range.from)
-    const toKey = range.to.startsWith('9999') ? monthKey(end) : monthKey(range.to)
-    if (fromKey === toKey) return `${monthName(fromKey)} ${fromKey.slice(0, 4)}`
-    if (fromKey.slice(0, 4) === toKey.slice(0, 4)) return `${monthName(fromKey)} – ${monthName(toKey)} ${fromKey.slice(0, 4)}`
-    return `${monthName(fromKey)} ${fromKey.slice(0, 4)} – ${monthName(toKey)} ${toKey.slice(0, 4)}`
-  }, [end, range.from, range.to, start])
-
+  const against = versus(bookSpan)
+  const previous = statementWindow?.previous
   const income = useSeries(state.movements, 'abono', range)
   const expense = useSeries(state.movements, 'cargo', range)
-  const incomeMonths = comparedMonths(state.movements, 'abono', range.last)
-  const expenseMonths = comparedMonths(state.movements, 'cargo', range.last)
-  const incomeDelta = deltaText(monthSum(state.movements, 'abono', incomeMonths[0]), monthSum(state.movements, 'abono', incomeMonths[1]))
-  const expenseDelta = deltaText(monthSum(state.movements, 'cargo', expenseMonths[0]), monthSum(state.movements, 'cargo', expenseMonths[1]))
+  const incomeNow = windowSum(state.movements, 'abono', range.from, range.to)
+  const expenseNow = windowSum(state.movements, 'cargo', range.from, range.to)
+  const incomeDelta = deltaText(incomeNow, previous ? windowSum(state.movements, 'abono', previous.from, previous.to) : 0, against)
+  const expenseDelta = deltaText(expenseNow, previous ? windowSum(state.movements, 'cargo', previous.from, previous.to) : 0, against)
+  const incomeHint = previous ? `${statementWindow?.short} ${money(incomeNow)} · ${previous.short} ${money(windowSum(state.movements, 'abono', previous.from, previous.to))}` : ''
+  const expenseHint = previous ? `${statementWindow?.short} ${money(expenseNow)} · ${previous.short} ${money(windowSum(state.movements, 'cargo', previous.from, previous.to))}` : ''
+
+  function selectSpan(next: Span) {
+    if (next === 'periodo') {
+      if (!custom && statementWindow) setCustom({ from: statementWindow.from, to: statementWindow.to })
+      setBookSpan('periodo')
+      return
+    }
+    setBookSpan(next)
+    setPeriodIndex(null)
+  }
 
   const conciliado = useMemo(() => {
     let done = 0
@@ -226,18 +206,6 @@ export function Graficas() {
   const shown = leaders[side]
   const leaderMax = shown[0]?.amount ?? 1
 
-  function pickPeriod(next: Exclude<Period, 'mes'>) {
-    setPeriod(next)
-    setMonth(null)
-    setRangeOpen(false)
-  }
-
-  function pickMonth(key: string) {
-    setPeriod('mes')
-    setMonth(key)
-    setRangeOpen(false)
-  }
-
   return (
     <div className="page charts">
       <header className="chart-top">
@@ -248,44 +216,30 @@ export function Graficas() {
       </header>
       <div className="fin-toolbar">
         <ChartSwitch view={view} onChange={setView} />
-        {view === 'resumen' ? (
-          <div className="fin-toolbar-end">
-            <div className="chart-pills" role="tablist" aria-label="Periodo">
-              {PERIODS.map((item) => (
-                <button key={item.id} type="button" role="tab" aria-selected={period === item.id} className={period === item.id ? 'on' : ''} onClick={() => pickPeriod(item.id)}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <div className="chart-pop">
-              <button type="button" className="chart-range" aria-expanded={rangeOpen} onClick={() => { setRangeOpen((open) => !open); setCardMenu(null) }}>
-                <Calendar />
-                {span}
-                <Chevron />
-              </button>
-              {rangeOpen && (
-                <div className="chart-range-menu" role="menu">
-                  {months.map((key) => {
-                    const inside = key >= monthKey(range.from) && key <= monthKey(range.to)
-                    return (
-                      <button key={key} type="button" className={period === 'mes' && month === key ? 'on' : inside ? 'in' : ''} onClick={() => pickMonth(key)}>
-                        {monthName(key)} {key.slice(0, 4)}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          statementWindow && <PeriodBar span={bookSpan} windows={windows} index={windowIndex} onSpan={(next) => { setBookSpan(next); setPeriodIndex(null) }} onIndex={setPeriodIndex} />
+        {statementWindow && (
+          <PeriodBar
+            span={bookSpan}
+            label={statementWindow.label}
+            canPrev={bookSpan === 'periodo' ? true : windowIndex > 0}
+            canNext={bookSpan === 'periodo' ? true : windowIndex < windows.length - 1}
+            range={custom ?? { from: statementWindow.from, to: statementWindow.to }}
+            onSpan={selectSpan}
+            onStep={(delta) => {
+              if (bookSpan === 'periodo' && custom) setCustom(shiftRange(custom.from, custom.to, delta))
+              else setPeriodIndex(Math.min(Math.max(windowIndex + delta, 0), windows.length - 1))
+            }}
+            onRange={(next) => {
+              setCustom(next)
+              setBookSpan('periodo')
+            }}
+          />
         )}
       </div>
       {view !== 'resumen' && statementWindow && <Estados mode={view} span={bookSpan} window={statementWindow} />}
       {view === 'resumen' && <>
       <div className="chart-row three">
-        <FlowCard title="Ingresos" tone="in" total={income.total} delta={incomeDelta} points={income.points} hint={flowHint(state.movements, 'abono', incomeMonths)} open={cardMenu === 'in'} onToggle={() => setCardMenu(cardMenu === 'in' ? null : 'in')} />
-        <FlowCard title="Gastos" tone="out" total={expense.total} delta={expenseDelta} points={expense.points} hint={flowHint(state.movements, 'cargo', expenseMonths)} open={cardMenu === 'out'} onToggle={() => setCardMenu(cardMenu === 'out' ? null : 'out')} />
+        <FlowCard title="Ingresos" tone="in" total={income.total} delta={incomeDelta} points={income.points} hint={incomeHint} open={cardMenu === 'in'} onToggle={() => setCardMenu(cardMenu === 'in' ? null : 'in')} />
+        <FlowCard title="Gastos" tone="out" total={expense.total} delta={expenseDelta} points={expense.points} hint={expenseHint} open={cardMenu === 'out'} onToggle={() => setCardMenu(cardMenu === 'out' ? null : 'out')} />
         <section className="chart-card">
           <CardHead title="Conciliado" tone="mix" open={cardMenu === 'mix'} onToggle={() => setCardMenu(cardMenu === 'mix' ? null : 'mix')} menu="Facturas vigentes del periodo. Las canceladas no entran." />
           <div className="donut-row">
@@ -403,10 +357,6 @@ function expenseBucket(invoice: Invoice, nodes: CategoryNode[]): { id: string; n
   return node ?? { id: 'sin', name: 'Sin categoría', icon: 'tag' }
 }
 
-function flowHint(movements: Movement[], pick: Flow, months: [string, string]): string {
-  return `${monthName(months[0])} ${money(monthSum(movements, pick, months[0]))} · ${monthName(months[1])} ${money(monthSum(movements, pick, months[1]))}`
-}
-
 function FlowCard({ title, tone, total, delta, points, hint, open, onToggle }: { title: string; tone: 'in' | 'out'; total: number; delta: string; points: { key: string; label: string; value: number }[]; hint: string; open: boolean; onToggle: () => void }) {
   return (
     <section className="chart-card">
@@ -519,22 +469,6 @@ function Slices({ rows, total }: { rows: { name: string; amount: number }[]; tot
         return node
       })}
     </>
-  )
-}
-
-function Calendar() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 6h14v14H5zM5 10h14M8 4v4M16 4v4" />
-    </svg>
-  )
-}
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M7 10l5 5 5-5" />
-    </svg>
   )
 }
 
