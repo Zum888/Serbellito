@@ -20,9 +20,11 @@
       <label class="cg__label" for="correo">Correo electrónico</label>
       <input class="cg__input" id="correo" type="email" autocomplete="username" aria-describedby="e-correo">
       <p class="cg__error" id="e-correo" aria-live="polite"></p>
-      <label class="cg__label" for="clave">Contraseña</label>
-      <input class="cg__input" id="clave" type="password" autocomplete="current-password" aria-describedby="e-clave">
-      <p class="cg__error" id="e-clave" aria-live="polite"></p>
+      <span class="cg__label" id="clave-label">Contraseña</span>
+      <div class="cg__fake" role="group" aria-labelledby="clave-label">
+        <span class="cg__dots" aria-hidden="true">••••••••</span>
+        <span class="cg__fake-note">Demostración, sin contraseña</span>
+      </div>
       <a class="cg__forgot" href="login.html">¿Ha olvidado su contraseña?</a>
       <button class="cg__submit" type="submit">Iniciar sesión</button>
       <p class="cg__switch">¿No tiene una cuenta? <a href="onboarding.html">Crear cuenta</a></p>
@@ -33,7 +35,6 @@
     (function () {
       var form = document.getElementById("login");
       var correo = document.getElementById("correo");
-      var clave = document.getElementById("clave");
 
       function error(campo, mensaje) {
         document.getElementById("e-" + campo).textContent = mensaje;
@@ -41,10 +42,8 @@
         return !mensaje;
       }
 
-      [correo, clave].forEach(function (campo) {
-        campo.addEventListener("input", function () {
-          if (campo.getAttribute("aria-invalid") === "true") error(campo.id, "");
-        });
+      correo.addEventListener("input", function () {
+        if (correo.getAttribute("aria-invalid") === "true") error(correo.id, "");
       });
 
       form.addEventListener("submit", function (e) {
@@ -52,10 +51,7 @@
         var valor = correo.value.trim();
         var okCorreo = error("correo", !valor ? "Escribe tu correo electrónico." :
           /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor) ? "" : "Revisa el formato, por ejemplo nombre@empresa.com.");
-        var okClave = error("clave", !clave.value ? "Escribe tu contraseña." :
-          clave.value.length >= 8 ? "" : "La contraseña debe tener al menos 8 caracteres.");
         if (!okCorreo) return correo.focus();
-        if (!okClave) return clave.focus();
         location.assign("app.html?login=1");
       });
     })();

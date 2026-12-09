@@ -456,6 +456,55 @@ export function buildStatement(nodes: CategoryNode[], invoices: Invoice[], windo
   }
 }
 
+const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+
+export type MonthColumn = { key: string; label: string; values: Map<string, number> }
+
+function indexLines(lines: MoneyLine[], map = new Map<string, number>()) {
+  for (const line of lines) {
+    map.set(line.id, line.current)
+    indexLines(line.children, map)
+  }
+  return map
+}
+
+function alignMonths(lines: MoneyLine[], columns: MonthColumn[]) {
+  if (!columns.length) return
+  const last = columns[columns.length - 1]
+  for (const line of lines) {
+    const sum = columns.reduce((total, column) => total + (column.values.get(line.id) ?? 0), 0)
+    const gap = line.current - sum
+    if (gap !== 0) last.values.set(line.id, (last.values.get(line.id) ?? 0) + gap)
+    alignMonths(line.children, columns)
+  }
+}
+
+export function monthColumns(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow, lines: MoneyLine[]): MonthColumn[] {
+  const columns: MonthColumn[] = []
+  let year = Number(window.from.slice(0, 4))
+  let month = Number(window.from.slice(5, 7))
+  const endKey = window.to.slice(0, 7)
+  while (`${year}-${String(month).padStart(2, '0')}` <= endKey) {
+    const key = `${year}-${String(month).padStart(2, '0')}`
+    const slice: PeriodWindow = {
+      id: `m-${key}`,
+      from: `${key}-01`,
+      to: endOfMonth(year, month),
+      label: MONTH_LABELS[month - 1],
+      short: MONTH_LABELS[month - 1],
+      previous: { from: '0000-01-01', to: '0000-01-01', label: '', short: '' },
+    }
+    columns.push({ key, label: MONTH_LABELS[month - 1], values: indexLines(buildStatement(nodes, invoices, slice).lines) })
+    month += 1
+    if (month === 13) {
+      month = 1
+      year += 1
+    }
+  }
+  alignMonths(lines, columns)
+  return columns
+}
+
 function pending(invoices: Invoice[], applications: Application[], movements: Movement[], direction: 'emitida' | 'recibida', asOf: string): number {
   const dates = new Map(movements.map((movement) => [movement.id, movement.date]))
   const paid = new Map<string, number>()

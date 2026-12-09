@@ -543,6 +543,20 @@ body.onboarding.is-auth .ob__card {
   border-radius: 8px;
 }
 
+.cg__fake {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 .75rem;
+  background: #f6f3ee;
+  border: 1px solid #e7e0d6;
+  border-radius: 8px;
+}
+.cg__dots { letter-spacing: .18em; font-size: 1.05rem; color: #2C2A27; }
+.cg__fake-note { color: #746e67; font-size: .75rem; font-weight: 650; }
 .cg__input:focus {
   outline: none;
   border-color: #3B8BE6;

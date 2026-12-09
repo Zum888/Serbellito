@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { money, parseMxDate } from '../format'
-import { buildBalance, isrOf, statementFor, versus, type MoneyLine, type PeriodWindow, type Span } from '../statements'
+import { buildBalance, isrOf, monthColumns, statementFor, versus, type MoneyLine, type MonthColumn, type PeriodWindow, type Span } from '../statements'
 import { useStore } from '../store'
 
 export function ChartSwitch({ view, onChange }: { view: 'resumen' | 'resultados' | 'balance'; onChange: (view: 'resumen' | 'resultados' | 'balance') => void }) {
@@ -175,6 +175,11 @@ export function PeriodBar({ span, label, canPrev, canNext, range, onSpan, onStep
 export function Estados({ mode, span, window }: { mode: 'resultados' | 'balance'; span: Span; window: PeriodWindow }) {
   const { state } = useStore()
   const statement = useMemo(() => statementFor(state.categoryNodes, state.invoices, window), [state.categoryNodes, state.invoices, window])
+  const byMonth = span === 'anio' || span === 'trimestre'
+  const months = useMemo(
+    () => (byMonth ? monthColumns(state.categoryNodes, state.invoices, window, statement.lines) : []),
+    [byMonth, state.categoryNodes, state.invoices, statement.lines, window],
+  )
   const balance = useMemo(
     () => buildBalance(state.invoices, state.applications, state.movements, window, statement.net, isrOf(statement.lines)),
     [state.applications, state.invoices, state.movements, statement, window],
@@ -230,32 +235,41 @@ export function Estados({ mode, span, window }: { mode: 'resultados' | 'balance'
             <p>{span === 'periodo' ? 'Parte del trimestre que toca a estos días. El costo y los gastos van en la misma proporción que el trimestre; de un periodo al anterior solo cambia el ritmo.' : 'Por fecha de emisión, sin canceladas. El ISR es el 30% de la utilidad antes de impuestos. El margen y el % son sobre los ingresos del periodo.'}</p>
           </div>
         </header>
-        <table className="fin-table">
+        <div className={byMonth ? `fin-pl-scroll${span === 'anio' ? ' is-year' : ''}` : undefined}>
+        <table className={`fin-table${byMonth ? ' fin-months' : ''}`} data-testid={byMonth ? 'pyl-months' : undefined}>
           <caption className="sr-only">Estado de resultados de {window.label} comparado con {window.previous.label}</caption>
-          <colgroup>
-            <col className="fin-col-name" />
-            <col className="fin-col-now" />
-            <col className="fin-col-prior" />
-            <col className="fin-col-share" />
-            <col className="fin-col-margin" />
-            <col className="fin-col-var" />
-          </colgroup>
+          {!byMonth && (
+            <colgroup>
+              <col className="fin-col-name" />
+              <col className="fin-col-now" />
+              <col className="fin-col-prior" />
+              <col className="fin-col-share" />
+              <col className="fin-col-margin" />
+              <col className="fin-col-var" />
+            </colgroup>
+          )}
           <thead>
             <tr>
               <th scope="col">Concepto</th>
-              <th scope="col">{window.short}</th>
-              <th scope="col">{window.previous.short}</th>
+              {byMonth ? months.map((column) => <th key={column.key} scope="col">{column.label}</th>) : (
+                <>
+                  <th scope="col">{window.short}</th>
+                  <th scope="col">{window.previous.short}</th>
+                </>
+              )}
+              {byMonth && <th scope="col" className="fin-total">Total</th>}
               <th scope="col" title="Porcentaje sobre ingresos">% ing.</th>
-              <th scope="col">Margen</th>
+              {!byMonth && <th scope="col">Margen</th>}
               <th scope="col">Var.</th>
             </tr>
           </thead>
           <tbody>
             {statement.lines.map((item) => (
-              <Rows key={item.id} line={item} open={open} onToggle={toggle} income={statement.kpis.find((kpi) => kpi.id === 'ingresos')?.current ?? 0} />
+              <Rows key={item.id} line={item} open={open} onToggle={toggle} income={statement.kpis.find((kpi) => kpi.id === 'ingresos')?.current ?? 0} months={byMonth ? months : undefined} />
             ))}
           </tbody>
         </table>
+        </div>
       </section>
     </div>
   )
@@ -300,7 +314,7 @@ function Sheet({ title, lines, window, open, onToggle, testId }: { title: string
   )
 }
 
-function Rows({ line, open, onToggle, income }: { line: MoneyLine; open: Set<string>; onToggle: (id: string) => void; income?: number }) {
+function Rows({ line, open, onToggle, income, months }: { line: MoneyLine; open: Set<string>; onToggle: (id: string) => void; income?: number; months?: MonthColumn[] }) {
   const expanded = open.has(line.id)
   const hasChildren = line.children.length > 0
   const change = variation(line.current, line.prior)
@@ -333,13 +347,17 @@ function Rows({ line, open, onToggle, income }: { line: MoneyLine; open: Set<str
             <span className="fin-fold" style={pad}>{label}</span>
           )}
         </th>
-        <td className={`num fin-now tone-${line.tone}${line.current < 0 ? ' neg' : ''}`} data-cents={line.current}>{statementMoney(line.current)}</td>
-        <td className="num fin-prior" data-prior={line.prior}>{statementMoney(line.prior)}</td>
+        {months?.map((column) => {
+          const amount = column.values.get(line.id) ?? 0
+          return <td key={column.key} className={`num fin-month tone-${line.tone}${amount < 0 ? ' neg' : ''}`} data-month={column.key} data-cents={amount}>{statementMoney(amount)}</td>
+        })}
+        <td className={`num fin-now tone-${line.tone}${line.current < 0 ? ' neg' : ''}${months ? ' fin-total' : ''}`} data-cents={line.current}>{statementMoney(line.current)}</td>
+        {!months && <td className="num fin-prior" data-prior={line.prior}>{statementMoney(line.prior)}</td>}
         {income != null && <td className="num fin-share">{shareOf(line.current, income)}</td>}
-        {income != null && <td className="num fin-margin-col">{line.margin == null ? '—' : pct(line.margin)}</td>}
+        {income != null && !months && <td className="num fin-margin-col">{line.margin == null ? '—' : pct(line.margin)}</td>}
         <td className={`num fin-var${favorable}`}>{change.text}</td>
       </tr>
-      {hasChildren && expanded && line.children.map((child) => <Rows key={child.id} line={child} open={open} onToggle={onToggle} income={income} />)}
+      {hasChildren && expanded && line.children.map((child) => <Rows key={child.id} line={child} open={open} onToggle={onToggle} income={income} months={months} />)}
     </>
   )
 }

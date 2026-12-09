@@ -50,9 +50,11 @@
         <label class="cg__label" for="correo">Correo electrónico</label>
         <input class="cg__input" id="correo" type="email" autocomplete="username" aria-describedby="e-correo">
         <p class="cg__error" id="e-correo" aria-live="polite"></p>
-        <label class="cg__label" for="clave">Contraseña</label>
-        <input class="cg__input" id="clave" type="password" autocomplete="new-password" aria-describedby="e-clave">
-        <p class="cg__error" id="e-clave" aria-live="polite"></p>
+        <span class="cg__label" id="clave-label">Contraseña</span>
+        <div class="cg__fake" role="group" aria-labelledby="clave-label">
+          <span class="cg__dots" aria-hidden="true">••••••••</span>
+          <span class="cg__fake-note">Demostración, sin contraseña</span>
+        </div>
         <button class="cg__submit" type="submit">Crear cuenta</button>
         <p class="cg__switch">¿Ya tiene una cuenta? <a href="login.html">Iniciar sesión</a></p>
       </form>
@@ -205,7 +207,6 @@
       });
 
       var correo = $("correo");
-      var clave = $("clave");
       var codigo = $("codigo");
 
       pasos[0].addEventListener("submit", function (e) {
@@ -213,10 +214,7 @@
         var valor = correo.value.trim();
         var okCorreo = error("correo", !valor ? "Escribe tu correo electrónico." :
           /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor) ? "" : "Revisa el formato, por ejemplo nombre@empresa.com.");
-        var okClave = error("clave", !clave.value ? "Escribe tu contraseña." :
-          clave.value.length >= 8 ? "" : "La contraseña debe tener al menos 8 caracteres.");
         if (!okCorreo) return correo.focus();
-        if (!okClave) return clave.focus();
         $("correo-destino").textContent = valor;
         codigo.value = "";
         error("codigo", "");
