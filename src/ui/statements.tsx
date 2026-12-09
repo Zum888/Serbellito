@@ -100,26 +100,36 @@ export function Estados({ mode, span, window }: { mode: 'resultados' | 'balance'
           <KpiCard key={kpi.id} label={kpi.label} kind={kpi.kind} current={kpi.current} prior={kpi.prior} versus={versus(span)} />
         ))}
       </div>
-      <section className="fin-card fin-sheet">
+      <section className="fin-card fin-sheet fin-pl">
         <header className="fin-card-head">
           <div>
             <h2>Estado de resultados</h2>
-            <p>Por fecha de emisión, sin canceladas. El ISR es el 30% de la utilidad antes de impuestos.</p>
+            <p>Por fecha de emisión, sin canceladas. El ISR es el 30% de la utilidad antes de impuestos. El margen y el % son sobre los ingresos del periodo.</p>
           </div>
         </header>
         <table className="fin-table">
           <caption className="sr-only">Estado de resultados de {window.label} comparado con {window.previous.label}</caption>
+          <colgroup>
+            <col className="fin-col-name" />
+            <col className="fin-col-now" />
+            <col className="fin-col-prior" />
+            <col className="fin-col-share" />
+            <col className="fin-col-margin" />
+            <col className="fin-col-var" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">Concepto</th>
               <th scope="col">{window.short}</th>
               <th scope="col">{window.previous.short}</th>
+              <th scope="col" title="Porcentaje sobre ingresos">% ing.</th>
+              <th scope="col">Margen</th>
               <th scope="col">Var.</th>
             </tr>
           </thead>
           <tbody>
             {statement.lines.map((item) => (
-              <Rows key={item.id} line={item} open={open} onToggle={toggle} />
+              <Rows key={item.id} line={item} open={open} onToggle={toggle} income={statement.kpis.find((kpi) => kpi.id === 'ingresos')?.current ?? 0} />
             ))}
           </tbody>
         </table>
@@ -167,36 +177,46 @@ function Sheet({ title, lines, window, open, onToggle, testId }: { title: string
   )
 }
 
-function Rows({ line, open, onToggle }: { line: MoneyLine; open: Set<string>; onToggle: (id: string) => void }) {
+function Rows({ line, open, onToggle, income }: { line: MoneyLine; open: Set<string>; onToggle: (id: string) => void; income?: number }) {
   const expanded = open.has(line.id)
   const hasChildren = line.children.length > 0
   const change = variation(line.current, line.prior)
   const favorable = change.direction === 'flat' || change.direction === 'new' ? '' : (change.direction === 'up') === (line.sense === 'more') ? ' good' : ' bad'
+  const subtotal = line.id === 'bruta' || line.id === 'operacion' || line.id === 'uai'
+  const pad = { paddingLeft: 2 + line.depth * 18 }
+  const label = (
+    <>
+      <i className="fin-chevron-slot" aria-hidden="true">
+        {hasChildren && (
+          <svg className={`fin-chevron${expanded ? ' on' : ''}`} viewBox="0 0 16 16">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        )}
+      </i>
+      <span>{line.label}</span>
+      {line.estimated && <em className="fin-est">Estimado</em>}
+      {income == null && line.margin != null && <em className="fin-margin">margen {pct(line.margin)}</em>}
+    </>
+  )
   return (
     <>
-      <tr className={`fin-row depth-${line.depth}${line.strong ? ' strong' : ''}${line.final ? ' final' : ''}${line.tone === 'result' ? ' result' : ''}`} data-testid={line.id === 'neta' ? 'fin-net' : line.id === 'ejercicio' ? 'fin-resultado' : line.id === 'activo' ? 'fin-total-activo' : line.id === 'pasivo-capital' ? 'fin-total-pasivo' : undefined}>
+      <tr className={`fin-row depth-${line.depth}${line.strong ? ' strong' : ''}${line.final ? ' final' : ''}${subtotal ? ' subline' : ''}${line.tone === 'result' ? ' result' : ''}${hasChildren ? ' parent' : ''}${expanded ? ' open' : ''}`} data-testid={line.id === 'neta' ? 'fin-net' : line.id === 'ejercicio' ? 'fin-resultado' : line.id === 'activo' ? 'fin-total-activo' : line.id === 'pasivo-capital' ? 'fin-total-pasivo' : undefined}>
         <th scope="row">
           {hasChildren ? (
-            <button type="button" className="fin-fold" style={{ paddingLeft: 4 + line.depth * 16 }} aria-expanded={expanded} onClick={() => onToggle(line.id)}>
-              <i className={`fin-caret${expanded ? ' on' : ''}`} />
-              <span>{line.label}</span>
-              {line.estimated && <em className="fin-est">Estimado</em>}
-              {line.margin != null && <em className="fin-margin">margen {pct(line.margin)}</em>}
+            <button type="button" className="fin-fold" style={pad} aria-expanded={expanded} onClick={() => onToggle(line.id)}>
+              {label}
             </button>
           ) : (
-            <span className="fin-fold" style={{ paddingLeft: 4 + line.depth * 16 }}>
-              <i className="fin-caret-space" />
-              <span>{line.label}</span>
-              {line.estimated && <em className="fin-est">Estimado</em>}
-              {line.margin != null && <em className="fin-margin">margen {pct(line.margin)}</em>}
-            </span>
+            <span className="fin-fold" style={pad}>{label}</span>
           )}
         </th>
         <td className={`num fin-now tone-${line.tone}${line.current < 0 ? ' neg' : ''}`} data-cents={line.current}>{statementMoney(line.current)}</td>
         <td className="num fin-prior" data-prior={line.prior}>{statementMoney(line.prior)}</td>
+        {income != null && <td className="num fin-share">{shareOf(line.current, income)}</td>}
+        {income != null && <td className="num fin-margin-col">{line.margin == null ? '—' : pct(line.margin)}</td>}
         <td className={`num fin-var${favorable}`}>{change.text}</td>
       </tr>
-      {hasChildren && expanded && line.children.map((child) => <Rows key={child.id} line={child} open={open} onToggle={onToggle} />)}
+      {hasChildren && expanded && line.children.map((child) => <Rows key={child.id} line={child} open={open} onToggle={onToggle} income={income} />)}
     </>
   )
 }
@@ -220,6 +240,11 @@ function statementMoney(cents: number): string {
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`
+}
+
+function shareOf(part: number, whole: number): string {
+  if (!whole) return '—'
+  return pct(part / whole)
 }
 
 function variation(current: number, prior: number): { text: string; direction: 'up' | 'down' | 'flat' | 'new' } {

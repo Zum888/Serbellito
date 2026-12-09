@@ -29,14 +29,6 @@ export type MoneyLine = {
   children: MoneyLine[]
 }
 
-export type WaterStep = {
-  id: string
-  label: string
-  amount: number
-  kind: 'total' | 'down' | 'up'
-  tone: 'in' | 'out' | 'net'
-}
-
 export type Kpi = {
   id: string
   label: string
@@ -47,7 +39,6 @@ export type Kpi = {
 
 export type Statement = {
   lines: MoneyLine[]
-  steps: WaterStep[]
   kpis: Kpi[]
   net: { current: number; prior: number }
 }
@@ -83,15 +74,6 @@ const ESTIMATE = {
 
 const OPERATING = ['gas-operacion', 'gas-venta', 'gas-admin', 'gas-mantenimiento', 'gas-viaticos', 'gas-importacion']
 const ALWAYS = new Set(['gas-operacion', 'gas-venta', 'gas-admin', 'gas-costo'])
-const SHORT: Record<string, string> = {
-  'gas-operacion': 'Operación',
-  'gas-venta': 'Venta',
-  'gas-admin': 'Admin.',
-  'gas-mantenimiento': 'Mantenimiento',
-  'gas-viaticos': 'Viáticos',
-  'gas-importacion': 'Importación',
-  'gas-costo': 'Costo',
-}
 
 function endOfMonth(year: number, month: number): string {
   const day = new Date(year, month, 0).getDate()
@@ -323,10 +305,10 @@ export function buildStatement(nodes: CategoryNode[], invoices: Invoice[], windo
     cogsLine,
     result('bruta', 'Utilidad bruta', now.gross, before.gross, grossMargin),
     ...operatingLines,
-    result('operacion', 'Utilidad de operación', now.operatingIncome, before.operatingIncome),
+    result('operacion', 'Utilidad de operación', now.operatingIncome, before.operatingIncome, margin(now.operatingIncome, now.income)),
     finExpense,
     finIncome,
-    result('uai', 'Utilidad antes de impuestos', now.pretax, before.pretax),
+    result('uai', 'Utilidad antes de impuestos', now.pretax, before.pretax, margin(now.pretax, now.income)),
     line({
       id: 'isr',
       label: 'ISR',
@@ -339,20 +321,8 @@ export function buildStatement(nodes: CategoryNode[], invoices: Invoice[], windo
     }),
     result('neta', 'Utilidad neta', now.net, before.net, netMargin, true),
   ]
-  const steps: WaterStep[] = [{ id: 'ing', label: 'Ingresos', amount: now.income, kind: 'total', tone: 'in' }]
-  if (now.cogs !== 0) steps.push({ id: 'cogs', label: 'Costo', amount: now.cogs, kind: 'down', tone: 'out' })
-  for (const item of operatingLines) {
-    if (item.current === 0) continue
-    steps.push({ id: item.id, label: SHORT[item.id] ?? item.label, amount: item.current, kind: 'down', tone: 'out' })
-  }
-  const financial = now.financialExpense - now.financialIncome
-  if (financial > 0) steps.push({ id: 'fin', label: 'Financieros', amount: financial, kind: 'down', tone: 'out' })
-  if (financial < 0) steps.push({ id: 'fin', label: 'Financieros', amount: -financial, kind: 'up', tone: 'in' })
-  if (now.isr !== 0) steps.push({ id: 'isr', label: 'ISR', amount: now.isr, kind: 'down', tone: 'out' })
-  steps.push({ id: 'neta', label: 'Utilidad neta', amount: now.net, kind: 'total', tone: 'net' })
   return {
     lines,
-    steps,
     net: { current: now.net, prior: before.net },
     kpis: [
       { id: 'ingresos', label: 'Ingresos', kind: 'money', current: now.income, prior: before.income },
