@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { money, parseMxDate } from '../format'
-import { buildBalance, buildStatement, isrOf, versus, type MoneyLine, type PeriodWindow, type Span } from '../statements'
+import { buildBalance, isrOf, statementFor, versus, type MoneyLine, type PeriodWindow, type Span } from '../statements'
 import { useStore } from '../store'
 
 export function ChartSwitch({ view, onChange }: { view: 'resumen' | 'resultados' | 'balance'; onChange: (view: 'resumen' | 'resultados' | 'balance') => void }) {
@@ -174,7 +174,7 @@ export function PeriodBar({ span, label, canPrev, canNext, range, onSpan, onStep
 
 export function Estados({ mode, span, window }: { mode: 'resultados' | 'balance'; span: Span; window: PeriodWindow }) {
   const { state } = useStore()
-  const statement = useMemo(() => buildStatement(state.categoryNodes, state.invoices, window), [state.categoryNodes, state.invoices, window])
+  const statement = useMemo(() => statementFor(state.categoryNodes, state.invoices, window), [state.categoryNodes, state.invoices, window])
   const balance = useMemo(
     () => buildBalance(state.invoices, state.applications, state.movements, window, statement.net, isrOf(statement.lines)),
     [state.applications, state.invoices, state.movements, statement, window],
@@ -227,7 +227,7 @@ export function Estados({ mode, span, window }: { mode: 'resultados' | 'balance'
         <header className="fin-card-head">
           <div>
             <h2>Estado de resultados</h2>
-            <p>Por fecha de emisión, sin canceladas. El ISR es el 30% de la utilidad antes de impuestos. El margen y el % son sobre los ingresos del periodo.</p>
+            <p>{span === 'periodo' ? 'Parte del trimestre que toca a estos días. El costo y los gastos van en la misma proporción que el trimestre; de un periodo al anterior solo cambia el ritmo.' : 'Por fecha de emisión, sin canceladas. El ISR es el 30% de la utilidad antes de impuestos. El margen y el % son sobre los ingresos del periodo.'}</p>
           </div>
         </header>
         <table className="fin-table">

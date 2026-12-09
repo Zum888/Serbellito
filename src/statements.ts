@@ -196,6 +196,84 @@ export function versus(span: Span): string {
   return 'vs. año anterior'
 }
 
+function quarterSpan(iso: string): { from: string; to: string } {
+  const year = Number(iso.slice(0, 4))
+  const quarter = Math.floor((Number(iso.slice(5, 7)) - 1) / 3)
+  const start = quarter * 3 + 1
+  const end = start + 2
+  const last = new Date(Date.UTC(year, end, 0)).getUTCDate()
+  return {
+    from: `${year}-${String(start).padStart(2, '0')}-01`,
+    to: `${year}-${String(end).padStart(2, '0')}-${String(last).padStart(2, '0')}`,
+  }
+}
+
+function dayWeight(iso: string): number {
+  const day = Math.round(new Date(`${iso}T00:00:00Z`).getTime() / 86_400_000)
+  return 1 + 0.1 * Math.sin((day / 7) * Math.PI * 2) + 0.04 * Math.sin((day / 3) * Math.PI * 2)
+}
+
+function weightSum(from: string, to: string): number {
+  let sum = 0
+  for (let cursor = from; cursor <= to; cursor = addDays(cursor, 1)) sum += dayWeight(cursor)
+  return sum
+}
+
+function quartersBetween(from: string, to: string): Array<{ from: string; to: string }> {
+  const found: Array<{ from: string; to: string }> = []
+  for (let cursor = from; cursor <= to; cursor = addDays(cursor, 1)) {
+    const span = quarterSpan(cursor)
+    if (!found.some((item) => item.from === span.from)) found.push(span)
+  }
+  return found
+}
+
+function sliceInvoices(invoices: Invoice[], from: string, to: string, stamp: string): Invoice[] {
+  const slices: Invoice[] = []
+  for (const quarter of quartersBetween(from, to)) {
+    const overlapFrom = from > quarter.from ? from : quarter.from
+    const overlapTo = to < quarter.to ? to : quarter.to
+    const whole = weightSum(quarter.from, quarter.to)
+    const factor = whole === 0 ? 0 : weightSum(overlapFrom, overlapTo) / whole
+    const sums = new Map<string, number>()
+    for (const invoice of invoices) {
+      if (invoice.vigencia === 'cancelado' || !invoice.categoryId) continue
+      if (invoice.issueDate < quarter.from || invoice.issueDate > quarter.to) continue
+      sums.set(invoice.categoryId, (sums.get(invoice.categoryId) ?? 0) + invoice.total)
+    }
+    for (const [categoryId, amount] of sums) {
+      const total = Math.round(amount * factor)
+      if (total === 0) continue
+      slices.push({
+        id: `slice-${stamp}-${categoryId}`,
+        direction: 'recibida',
+        folio: `SL-${categoryId}`,
+        uuid: `slice-${stamp}-${categoryId}`,
+        rfc: 'XAXX010101000',
+        name: 'Prorrateo',
+        issueDate: stamp,
+        total,
+        metodo: 'PUE',
+        vigencia: 'vigente',
+        complemento: 'no_aplica',
+        concept: 'Prorrateo',
+        usoCfdi: 'G03',
+        formaPago: '03',
+        categoryId,
+      })
+    }
+  }
+  return slices
+}
+
+export function statementFor(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow): Statement {
+  if (!window.id.startsWith('p-')) return buildStatement(nodes, invoices, window)
+  return buildStatement(nodes, [
+    ...sliceInvoices(invoices, window.from, window.to, window.from),
+    ...sliceInvoices(invoices, window.previous.from, window.previous.to, window.previous.from),
+  ], window)
+}
+
 function inWindow(map: Map<string, number>, ids: string[]): number {
   return ids.reduce((sum, id) => sum + (map.get(id) ?? 0), 0)
 }
