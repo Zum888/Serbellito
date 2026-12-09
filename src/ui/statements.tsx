@@ -232,7 +232,7 @@ export function Estados({ mode, span, window }: { mode: 'resultados' | 'balance'
         <header className="fin-card-head">
           <div>
             <h2>Estado de resultados</h2>
-            <p>{span === 'periodo' ? 'Parte del trimestre que toca a estos días. El costo y los gastos van en la misma proporción que el trimestre; de un periodo al anterior solo cambia el ritmo.' : 'Por fecha de emisión, sin canceladas. El ISR es el 30% de la utilidad antes de impuestos. El margen y el % son sobre los ingresos del periodo.'}</p>
+            <p>{span === 'periodo' ? 'Parte de cada mes que tocan estos días. El costo y los gastos van en la misma proporción que el mes.' : 'El costo y los gastos se devengan en el mes, con el margen del trimestre. Los meses suman el total. El ISR es el 30% de la utilidad antes de impuestos.'}</p>
           </div>
         </header>
         <div className={byMonth ? `fin-pl-scroll${span === 'anio' ? ' is-year' : ''}` : undefined}>

@@ -196,82 +196,168 @@ export function versus(span: Span): string {
   return 'vs. año anterior'
 }
 
-function quarterSpan(iso: string): { from: string; to: string } {
-  const year = Number(iso.slice(0, 4))
-  const quarter = Math.floor((Number(iso.slice(5, 7)) - 1) / 3)
+const QUARTER_WEIGHTS = [
+  [98, 100, 102],
+  [101, 97, 102],
+  [96, 102, 102],
+  [98, 103, 99],
+]
+
+function splitCents(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((part, weight) => part + weight, 0)
+  if (!sum) return weights.map(() => 0)
+  const exact = weights.map((weight) => (total * weight) / sum)
+  const parts = exact.map((value) => Math.trunc(value))
+  let drift = total - parts.reduce((part, value) => part + value, 0)
+  const order = exact
+    .map((value, index) => ({ index, frac: Math.abs(value - Math.trunc(value)) }))
+    .sort((a, b) => b.frac - a.frac || a.index - b.index)
+  const step = drift < 0 ? -1 : 1
+  let cursor = 0
+  while (drift !== 0 && order.length) {
+    parts[order[cursor % order.length].index] += step
+    drift -= step
+    cursor += 1
+  }
+  return parts
+}
+
+function monthCategoryMap(invoices: Invoice[], year: number, month: number): Map<string, number> {
+  const quarter = Math.floor((month - 1) / 3)
   const start = quarter * 3 + 1
-  const end = start + 2
-  const last = new Date(Date.UTC(year, end, 0)).getUTCDate()
-  return {
-    from: `${year}-${String(start).padStart(2, '0')}-01`,
-    to: `${year}-${String(end).padStart(2, '0')}-${String(last).padStart(2, '0')}`,
+  const source = totals(invoices, `${year}-${String(start).padStart(2, '0')}-01`, endOfMonth(year, start + 2))
+  const offset = month - start
+  const map = new Map<string, number>()
+  for (const [id, amount] of source) map.set(id, splitCents(amount, QUARTER_WEIGHTS[quarter])[offset])
+  return map
+}
+
+function findLine(lines: MoneyLine[], id: string): MoneyLine | undefined {
+  for (const line of lines) {
+    if (line.id === id) return line
+    const child = findLine(line.children, id)
+    if (child) return child
   }
+  return undefined
 }
 
-function dayWeight(iso: string): number {
-  const day = Math.round(new Date(`${iso}T00:00:00Z`).getTime() / 86_400_000)
-  return 1 + 0.1 * Math.sin((day / 7) * Math.PI * 2) + 0.04 * Math.sin((day / 3) * Math.PI * 2)
+function applyIsrGap(statement: Statement, gap: number) {
+  if (!gap) return
+  const isr = findLine(statement.lines, 'isr')
+  const neta = findLine(statement.lines, 'neta')
+  const income = findLine(statement.lines, 'ingresos')
+  if (!isr || !neta) return
+  isr.current += gap
+  neta.current -= gap
+  neta.margin = margin(neta.current, income?.current ?? 0)
+  statement.net.current = neta.current
+  const netKpi = statement.kpis.find((item) => item.id === 'neta')
+  const marginKpi = statement.kpis.find((item) => item.id === 'margen')
+  if (netKpi) netKpi.current = neta.current
+  if (marginKpi) marginKpi.current = neta.margin
 }
 
-function weightSum(from: string, to: string): number {
-  let sum = 0
-  for (let cursor = from; cursor <= to; cursor = addDays(cursor, 1)) sum += dayWeight(cursor)
-  return sum
-}
-
-function quartersBetween(from: string, to: string): Array<{ from: string; to: string }> {
-  const found: Array<{ from: string; to: string }> = []
-  for (let cursor = from; cursor <= to; cursor = addDays(cursor, 1)) {
-    const span = quarterSpan(cursor)
-    if (!found.some((item) => item.from === span.from)) found.push(span)
-  }
-  return found
-}
-
-function sliceInvoices(invoices: Invoice[], from: string, to: string, stamp: string): Invoice[] {
-  const slices: Invoice[] = []
-  for (const quarter of quartersBetween(from, to)) {
-    const overlapFrom = from > quarter.from ? from : quarter.from
-    const overlapTo = to < quarter.to ? to : quarter.to
-    const whole = weightSum(quarter.from, quarter.to)
-    const factor = whole === 0 ? 0 : weightSum(overlapFrom, overlapTo) / whole
-    const sums = new Map<string, number>()
-    for (const invoice of invoices) {
-      if (invoice.vigencia === 'cancelado' || !invoice.categoryId) continue
-      if (invoice.issueDate < quarter.from || invoice.issueDate > quarter.to) continue
-      sums.set(invoice.categoryId, (sums.get(invoice.categoryId) ?? 0) + invoice.total)
-    }
-    for (const [categoryId, amount] of sums) {
-      const total = Math.round(amount * factor)
-      if (total === 0) continue
-      slices.push({
-        id: `slice-${stamp}-${categoryId}`,
-        direction: 'recibida',
-        folio: `SL-${categoryId}`,
-        uuid: `slice-${stamp}-${categoryId}`,
-        rfc: 'XAXX010101000',
-        name: 'Prorrateo',
-        issueDate: stamp,
-        total,
-        metodo: 'PUE',
-        vigencia: 'vigente',
-        complemento: 'no_aplica',
-        concept: 'Prorrateo',
-        usoCfdi: 'G03',
-        formaPago: '03',
-        categoryId,
-      })
+function paintPrior(statement: Statement, previous: Statement) {
+  const amounts = indexLines(previous.lines)
+  const walk = (lines: MoneyLine[]) => {
+    for (const line of lines) {
+      line.prior = amounts.get(line.id) ?? 0
+      walk(line.children)
     }
   }
-  return slices
+  walk(statement.lines)
+  statement.net.prior = previous.net.current
+  for (const kpi of statement.kpis) kpi.prior = previous.kpis.find((item) => item.id === kpi.id)?.current ?? null
+}
+
+type MonthDraft = { key: string; month: number; statement: Statement }
+
+function monthDrafts(nodes: CategoryNode[], invoices: Invoice[], year: number): MonthDraft[] {
+  const drafts: MonthDraft[] = []
+  for (let quarter = 0; quarter < 4; quarter += 1) {
+    const start = quarter * 3 + 1
+    const from = `${year}-${String(start).padStart(2, '0')}-01`
+    const to = endOfMonth(year, start + 2)
+    const official = buildStatement(nodes, invoices, {
+      id: `q-${year}-${quarter + 1}`,
+      from,
+      to,
+      label: '',
+      short: '',
+      previous: { from: '0000-01-01', to: '0000-01-01', label: '', short: '' },
+    })
+    const slice: MonthDraft[] = []
+    for (let offset = 0; offset < 3; offset += 1) {
+      const month = start + offset
+      const statement = statementFromMaps(nodes, monthCategoryMap(invoices, year, month), new Map())
+      slice.push({ key: `${year}-${String(month).padStart(2, '0')}`, month, statement })
+    }
+    const isr = (statement: Statement) => findLine(statement.lines, 'isr')?.current ?? 0
+    applyIsrGap(slice[2].statement, (findLine(official.lines, 'isr')?.current ?? 0) - slice.reduce((sum, item) => sum + isr(item.statement), 0))
+    drafts.push(...slice)
+  }
+  for (let index = 1; index < drafts.length; index += 1) paintPrior(drafts[index].statement, drafts[index - 1].statement)
+  return drafts
+}
+
+function monthStatement(nodes: CategoryNode[], invoices: Invoice[], key: string): Statement {
+  const year = Number(key.slice(0, 4))
+  const month = Number(key.slice(5, 7))
+  const drafts = monthDrafts(nodes, invoices, year)
+  const found = drafts.find((item) => item.key === key) ?? { statement: statementFromMaps(nodes, new Map(), new Map()) }
+  if (month === 1) {
+    const december = monthDrafts(nodes, invoices, year - 1).find((item) => item.month === 12)
+    if (december) paintPrior(found.statement, december.statement)
+  }
+  return found.statement
+}
+
+function fullMonthKey(from: string, to: string): string | null {
+  if (!/^\d{4}-\d{2}-01$/.test(from)) return null
+  const year = Number(from.slice(0, 4))
+  const month = Number(from.slice(5, 7))
+  return to === endOfMonth(year, month) ? from.slice(0, 7) : null
+}
+
+function rangeMap(invoices: Invoice[], from: string, to: string): Map<string, number> {
+  const map = new Map<string, number>()
+  if (from > to) return map
+  let year = Number(from.slice(0, 4))
+  let month = Number(from.slice(5, 7))
+  const endKey = to.slice(0, 7)
+  while (`${year}-${String(month).padStart(2, '0')}` <= endKey) {
+    const key = `${year}-${String(month).padStart(2, '0')}`
+    const monthTo = endOfMonth(year, month)
+    const overlapFrom = from > `${key}-01` ? from : `${key}-01`
+    const overlapTo = to < monthTo ? to : monthTo
+    const days = daysBetween(overlapTo, overlapFrom) + 1
+    const dim = Number(monthTo.slice(8, 10))
+    for (const [id, amount] of monthCategoryMap(invoices, year, month)) {
+      const share = days === dim ? amount : Math.round((amount * days) / dim)
+      if (share) map.set(id, (map.get(id) ?? 0) + share)
+    }
+    month += 1
+    if (month === 13) {
+      month = 1
+      year += 1
+    }
+  }
+  return map
+}
+
+function rangedStatement(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow): Statement {
+  const currentKey = fullMonthKey(window.from, window.to)
+  const priorKey = fullMonthKey(window.previous.from, window.previous.to)
+  const current = currentKey ? monthStatement(nodes, invoices, currentKey) : statementFromMaps(nodes, rangeMap(invoices, window.from, window.to), new Map())
+  const prior = priorKey ? monthStatement(nodes, invoices, priorKey) : statementFromMaps(nodes, rangeMap(invoices, window.previous.from, window.previous.to), new Map())
+  paintPrior(current, prior)
+  return current
 }
 
 export function statementFor(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow): Statement {
-  if (!window.id.startsWith('p-')) return buildStatement(nodes, invoices, window)
-  return buildStatement(nodes, [
-    ...sliceInvoices(invoices, window.from, window.to, window.from),
-    ...sliceInvoices(invoices, window.previous.from, window.previous.to, window.previous.from),
-  ], window)
+  if (window.id.startsWith('m-')) return monthStatement(nodes, invoices, window.from.slice(0, 7))
+  if (window.id.startsWith('p-')) return rangedStatement(nodes, invoices, window)
+  return buildStatement(nodes, invoices, window)
 }
 
 function inWindow(map: Map<string, number>, ids: string[]): number {
@@ -359,8 +445,10 @@ function columnOf(income: number, cogs: number, operating: number, financialExpe
 }
 
 export function buildStatement(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow): Statement {
-  const currentMap = totals(invoices, window.from, window.to)
-  const priorMap = totals(invoices, window.previous.from, window.previous.to)
+  return statementFromMaps(nodes, totals(invoices, window.from, window.to), totals(invoices, window.previous.from, window.previous.to))
+}
+
+function statementFromMaps(nodes: CategoryNode[], currentMap: Map<string, number>, priorMap: Map<string, number>): Statement {
   const skip = new Set(['ing-intereses'])
   const incomeChildren = ['ing-ventas', 'ing-fletes', 'ing-servicios', 'ing-otros']
     .map((id) => branch(nodes, currentMap, priorMap, id, 1, 'in', 'more', skip, false))
@@ -481,20 +569,19 @@ function alignMonths(lines: MoneyLine[], columns: MonthColumn[]) {
 
 export function monthColumns(nodes: CategoryNode[], invoices: Invoice[], window: PeriodWindow, lines: MoneyLine[]): MonthColumn[] {
   const columns: MonthColumn[] = []
+  const cache = new Map<number, MonthDraft[]>()
   let year = Number(window.from.slice(0, 4))
   let month = Number(window.from.slice(5, 7))
   const endKey = window.to.slice(0, 7)
   while (`${year}-${String(month).padStart(2, '0')}` <= endKey) {
     const key = `${year}-${String(month).padStart(2, '0')}`
-    const slice: PeriodWindow = {
-      id: `m-${key}`,
-      from: `${key}-01`,
-      to: endOfMonth(year, month),
-      label: MONTH_LABELS[month - 1],
-      short: MONTH_LABELS[month - 1],
-      previous: { from: '0000-01-01', to: '0000-01-01', label: '', short: '' },
+    let drafts = cache.get(year)
+    if (!drafts) {
+      drafts = monthDrafts(nodes, invoices, year)
+      cache.set(year, drafts)
     }
-    columns.push({ key, label: MONTH_LABELS[month - 1], values: indexLines(buildStatement(nodes, invoices, slice).lines) })
+    const draft = drafts.find((item) => item.key === key)
+    columns.push({ key, label: MONTH_LABELS[month - 1], values: draft ? indexLines(draft.statement.lines) : new Map() })
     month += 1
     if (month === 13) {
       month = 1
